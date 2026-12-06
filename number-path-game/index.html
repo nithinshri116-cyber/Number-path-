@@ -56,6 +56,75 @@
     </div>
   </section>
 
+  <!-- Complete Main Menu Screen -->
+  <section id="main-menu-screen" class="main-menu-screen hidden" aria-label="Main Menu">
+    <div class="menu-shell">
+      <header class="menu-header">
+        <div class="menu-brand">
+          <img src="assets/logo.svg" alt="Number Path Logo" class="menu-logo" />
+          <div>
+            <h2>NUMBER PATH</h2>
+            <span class="menu-subtitle">Main Menu &amp; Level Select</span>
+          </div>
+        </div>
+
+        <div class="menu-header-actions">
+          <button id="btn-menu-continue" class="intro-btn intro-btn-play menu-cta-btn" type="button">
+            <span>▶</span>
+            <span id="menu-continue-label">Play Level 1</span>
+          </button>
+          <button id="btn-menu-howto" class="pill-btn" type="button">How to Play</button>
+          <button id="btn-menu-sound" class="pill-btn" type="button">🔊 Sound: ON</button>
+          <button id="btn-menu-intro" class="pill-btn" type="button">← Intro</button>
+        </div>
+      </header>
+
+      <!-- Player Progress & Best Score Display -->
+      <section class="menu-progress-panel" aria-label="Player Progress">
+        <div class="progress-top-row">
+          <div>
+            <span class="card-label">PLAYER PROGRESS</span>
+            <h3 class="progress-heading">Campaign Mastery</h3>
+          </div>
+          <div class="progress-right-meta">
+            <span id="menu-progress-percent" class="progress-percent">0%</span>
+            <button id="btn-reset-progress" class="btn-danger-ghost" type="button">Reset Progress</button>
+          </div>
+        </div>
+
+        <div class="menu-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="menu-progress-bar">
+          <div id="menu-progress-fill" class="menu-progress-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="menu-stats-row">
+          <div class="menu-stat-pill">
+            <span class="menu-stat-label">Levels Completed</span>
+            <span id="menu-completed-count" class="menu-stat-value">0 / 5</span>
+          </div>
+          <div class="menu-stat-pill">
+            <span class="menu-stat-label">Best Total Score</span>
+            <span id="menu-best-score" class="menu-stat-value score-highlight">0 pts</span>
+          </div>
+          <div class="menu-stat-pill">
+            <span class="menu-stat-label">Stars Earned</span>
+            <span id="menu-stars-count" class="menu-stat-value stars-highlight">★ 0 / 15</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Five Level Cards Grid -->
+      <section class="menu-levels-section" aria-label="Levels">
+        <div class="menu-section-head">
+          <h3>Select a Level</h3>
+          <span class="menu-unlock-note">Complete each level to unlock the next</span>
+        </div>
+        <div id="menu-levels-grid" class="menu-levels-grid"></div>
+      </section>
+
+      <div id="menu-toast" class="menu-toast hidden" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
   <div class="app-shell">
     <!-- Top Navigation / HUD Header -->
     <header class="top-bar">
@@ -70,15 +139,15 @@
       <div class="level-banner">
         <button id="btn-prev-level" class="icon-btn" title="Previous Level" aria-label="Previous Level">&#9664;</button>
         <div class="level-title-group">
-          <span id="hud-level-badge" class="level-badge">LEVEL 1 / 10</span>
+          <span id="hud-level-badge" class="level-badge">LEVEL 1 / 5</span>
           <span id="hud-level-name" class="level-name">First Steps</span>
         </div>
         <button id="btn-next-level" class="icon-btn" title="Next Level" aria-label="Next Level">&#9654;</button>
       </div>
 
       <div class="header-actions">
-        <button id="btn-home" class="pill-btn" type="button">Menu</button>
-        <button id="btn-levels" class="pill-btn" type="button">Levels</button>
+        <button id="btn-home" class="pill-btn" type="button">Intro</button>
+        <button id="btn-levels" class="pill-btn" type="button">Main Menu</button>
         <button id="btn-how-to" class="pill-btn" type="button">How to Play</button>
         <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
       </div>
@@ -102,6 +171,7 @@
               <p id="victory-subtitle" class="overlay-subtitle">Solved in 8 moves (Par 8)</p>
               <div class="overlay-actions">
                 <button id="btn-victory-replay" class="btn-secondary" type="button">Replay</button>
+                <button id="btn-victory-menu" class="btn-secondary" type="button">Main Menu</button>
                 <button id="btn-victory-next" class="btn-primary" type="button">Next Level →</button>
               </div>
             </div>
@@ -196,21 +266,6 @@
         </section>
       </aside>
     </main>
-  </div>
-
-  <!-- Level Select Modal -->
-  <div id="modal-levels" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-levels-title">
-    <div class="modal-window">
-      <div class="modal-header">
-        <h2 id="modal-levels-title">Select Level</h2>
-        <button id="btn-close-levels" class="icon-btn" type="button" aria-label="Close">✕</button>
-      </div>
-      <div id="levels-grid" class="levels-grid"></div>
-      <div class="modal-footer">
-        <span id="total-stars-label" class="total-stars">★ 0 / 30 Stars</span>
-        <button id="btn-reset-progress" class="btn-danger-ghost" type="button">Reset Saved Progress</button>
-      </div>
-    </div>
   </div>
 
   <!-- How to Play Modal -->

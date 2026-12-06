@@ -1,5 +1,5 @@
 /* ==========================================================================
-   levels.js — 10 Verified Progressive Number Path Levels
+   levels.js — 5 Verified Progressive Number Path Levels
    ========================================================================== */
 (function (global) {
   "use strict";
@@ -14,6 +14,7 @@
     {
       id: 1,
       name: "First Steps",
+      subtitle: "Learn Sequence Pathing",
       rows: 5,
       cols: 5,
       par: 16,
@@ -40,6 +41,7 @@
     {
       id: 2,
       name: "Glass Bridge",
+      subtitle: "Watch Crumbling Tiles",
       rows: 5,
       cols: 5,
       par: 18,
@@ -67,37 +69,8 @@
     },
     {
       id: 3,
-      name: "Pulse Corridor",
-      rows: 5,
-      cols: 5,
-      par: 16,
-      start: { r: 4, c: 0 },
-      goal: { r: 0, c: 4 },
-      rule: { mode: "SEQUENCE" },
-      walls: [
-        [1, 0], [1, 1], [3, 3], [3, 4]
-      ],
-      numbers: mapNumbers([
-        [4, 3, 1],
-        [2, 2, 2],
-        [0, 1, 3],
-        [2, 4, 4]
-      ]),
-      hazards: {
-        spikes: [
-          { r: 4, c: 2, period: 2, armedOn: 1 },
-          { r: 2, c: 1, period: 2, armedOn: 0 },
-          { r: 1, c: 3, period: 2, armedOn: 1 }
-        ],
-        crumbles: [],
-        sentinels: [],
-        switches: [],
-        gates: []
-      }
-    },
-    {
-      id: 4,
       name: "Rising Tide",
+      subtitle: "Ascending & Pulse Spikes",
       rows: 6,
       cols: 6,
       par: 24,
@@ -127,139 +100,9 @@
       }
     },
     {
-      id: 5,
-      name: "Exact Fifteen",
-      rows: 5,
-      cols: 5,
-      par: 12,
-      start: { r: 4, c: 2 },
-      goal: { r: 0, c: 2 },
-      rule: { mode: "TARGET_SUM", startSum: 0, target: 15 },
-      walls: [
-        [2, 1], [2, 3], [1, 2]
-      ],
-      numbers: mapNumbers([
-        [3, 0, 4],
-        [1, 0, 6],
-        [3, 4, 7],
-        [1, 4, 5],
-        [2, 2, 3],
-        [0, 0, -2],
-        [0, 4, 2]
-      ]),
-      hazards: {
-        spikes: [],
-        crumbles: [
-          [3, 2]
-        ],
-        sentinels: [],
-        switches: [],
-        gates: []
-      }
-    },
-    {
-      id: 6,
-      name: "Laser Lock",
-      rows: 6,
-      cols: 6,
-      par: 24,
-      start: { r: 5, c: 0 },
-      goal: { r: 0, c: 5 },
-      rule: { mode: "SEQUENCE" },
-      walls: [
-        [0, 3], [1, 3], [2, 3], [4, 3], [5, 3], [3, 0]
-      ],
-      numbers: mapNumbers([
-        [4, 0, 1],
-        [5, 2, 2],
-        [1, 1, 3],
-        [4, 5, 4],
-        [1, 5, 5]
-      ]),
-      hazards: {
-        spikes: [
-          { r: 2, c: 4, period: 2, armedOn: 1 }
-        ],
-        crumbles: [
-          [2, 2], [3, 1], [3, 4]
-        ],
-        sentinels: [],
-        switches: [
-          { r: 0, c: 0, id: "A" }
-        ],
-        gates: [
-          { r: 3, c: 3, id: "A", open: false }
-        ]
-      }
-    },
-    {
-      id: 7,
-      name: "Sentinel Watch",
-      rows: 6,
-      cols: 6,
-      par: 26,
-      start: { r: 5, c: 0 },
-      goal: { r: 0, c: 5 },
-      rule: { mode: "ASCENDING" },
-      walls: [
-        [1, 1], [1, 4], [4, 1], [4, 4]
-      ],
-      numbers: mapNumbers([
-        [5, 3, 3],
-        [3, 0, 7],
-        [0, 1, 11],
-        [2, 5, 16],
-        [4, 5, 20]
-      ]),
-      hazards: {
-        spikes: [],
-        crumbles: [
-          [2, 2], [3, 3]
-        ],
-        sentinels: [
-          { path: [[2, 1], [2, 2], [2, 3], [2, 4]], index: 0, dir: 1 },
-          { path: [[3, 4], [3, 3], [3, 2], [3, 1]], index: 0, dir: 1 }
-        ],
-        switches: [],
-        gates: []
-      }
-    },
-    {
-      id: 8,
-      name: "Odd & Even",
-      rows: 6,
-      cols: 6,
-      par: 30,
-      start: { r: 5, c: 2 },
-      goal: { r: 0, c: 3 },
-      rule: { mode: "PARITY", startParity: "odd" },
-      walls: [
-        [2, 0], [2, 1], [2, 4], [2, 5], [4, 2]
-      ],
-      numbers: mapNumbers([
-        [5, 0, 1],
-        [3, 1, 4],
-        [4, 5, 7],
-        [1, 4, 2],
-        [0, 0, 9],
-        [1, 2, 6]
-      ]),
-      hazards: {
-        spikes: [
-          { r: 3, c: 3, period: 2, armedOn: 1 },
-          { r: 1, c: 3, period: 2, armedOn: 0 }
-        ],
-        crumbles: [
-          [2, 2], [2, 3]
-        ],
-        sentinels: [],
-        switches: [],
-        gates: []
-      }
-    },
-    {
-      id: 9,
+      id: 4,
       name: "Vault Twelve",
+      subtitle: "Target Sum, Gates & Sentinels",
       rows: 6,
       cols: 6,
       par: 14,
@@ -296,14 +139,15 @@
       }
     },
     {
-      id: 10,
+      id: 5,
       name: "Grand Finale",
+      subtitle: "Odd/Even Parity Mastery",
       rows: 7,
       cols: 7,
-      par: 36,
+      par: 34,
       start: { r: 6, c: 0 },
       goal: { r: 0, c: 6 },
-      rule: { mode: "SEQUENCE" },
+      rule: { mode: "PARITY", startParity: "odd" },
       walls: [
         [1, 1], [1, 2], [1, 4], [1, 5],
         [3, 1], [3, 5],

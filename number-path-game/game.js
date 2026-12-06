@@ -28,7 +28,8 @@
         onUndo: () => this.undo(),
         onRestart: () => this.restartLevel(),
         onToggleMute: () => this.toggleMute(),
-        onProgressReset: () => this._syncHUD(),
+        onProgressReset: () => this.loadLevel(0),
+        onLockedClick: () => this.audio.playInvalid(),
         onPlayFromIntro: () => this.audio.playCollect(2),
         onEnterGame: () => this.board.resize(),
         getCurrentLevelIndex: () => this.currentLevelIndex
@@ -41,7 +42,13 @@
         onUndo: () => this.undo(),
         onRestart: () => this.restartLevel(),
         onToggleMute: () => this.toggleMute(),
-        onEscape: () => this.ui.closeModals(),
+        onEscape: () => {
+          if (this.ui.isModalOpen()) {
+            this.ui.closeModals();
+          } else if (this.ui.isMainMenuVisible()) {
+            this.ui.hideMainMenu();
+          }
+        },
         getPlayerPos: () => ({ r: this.player.r, c: this.player.c })
       });
 
@@ -58,6 +65,7 @@
 
     loadLevel(index) {
       if (index < 0 || index >= this.levels.length) return;
+      if (!this.ui.isLevelUnlocked(index)) return;
       this.currentLevelIndex = index;
       const lvl = this.level;
 
@@ -73,7 +81,7 @@
     }
 
     restartLevel() {
-      if (this.ui.isIntroVisible()) return;
+      if (this.ui.isIntroVisible() || this.ui.isMainMenuVisible()) return;
       this.loadLevel(this.currentLevelIndex);
     }
 
@@ -91,7 +99,7 @@
     }
 
     undo() {
-      if (this.ui.isModalOpen() || this.ui.isIntroVisible()) return;
+      if (this.ui.isModalOpen() || this.ui.isIntroVisible() || this.ui.isMainMenuVisible()) return;
       if (this.history.length === 0) return;
 
       const snap = this.history.pop();
@@ -114,7 +122,7 @@
     }
 
     tryMove(dr, dc) {
-      if (this.ui.isModalOpen() || this.ui.isIntroVisible()) return;
+      if (this.ui.isModalOpen() || this.ui.isIntroVisible() || this.ui.isMainMenuVisible()) return;
       if (this.status !== "playing") return;
 
       const lvl = this.level;
@@ -225,10 +233,11 @@
         this.status = "victory";
         this.audio.playWin();
         this.board.spawnBurst(nr, nc, "#34d399", 26);
-        const stars = this.ui.recordWin(lvl, this.player.moves);
+        const { stars, score } = this.ui.recordWin(lvl, this.player.moves);
         this._syncHUD();
         this.ui.showVictory({
           stars,
+          score,
           moves: this.player.moves,
           par: lvl.par,
           hasNext: this.currentLevelIndex < this.levels.length - 1

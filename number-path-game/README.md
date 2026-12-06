@@ -16,7 +16,8 @@ Guide the glowing Runner from **START** to the **GOAL** portal while obeying eac
   - **Crumble Glass:** Safe to step onto once, then collapses into a void when you leave it.
   - **Patrol Sentinels:** Advance one tile along their patrol track per player move, with next-move direction markers.
   - **Switches & Laser Gates:** Pressure switches (`⚡`) toggle matching Laser Gates open or closed.
-- **10 Handcrafted Levels** with mathematically verified par move counts and 1–3 star ratings saved in `localStorage`.
+- **5 Progressive Campaign Levels** covering all 4 rule modes and hazard types, with Level 1 unlocked initially and Levels 2–5 unlocking sequentially upon completion.
+- **Introduction Screen & Complete Main Menu** with animated 2D number background, 5 level cards, completion indicators, best score & star tracking, and player progress bar saved in `localStorage`.
 - **Full Undo & Restart**, smooth Canvas interpolation, particle bursts, procedural Web Audio API sound effects, and keyboard/mouse/touch/D-pad controls.
 
 ## Folder Structure
@@ -28,7 +29,7 @@ number-path-game/
 ├── game.js         # Main requestAnimationFrame loop, state machine, orchestration
 ├── player.js       # Player position, movement interpolation, trail, and bump feedback
 ├── board.js        # HiDPI HTML5 Canvas grid rendering, animations, and particles
-├── levels.js       # 10 progressive levels with rule configs, walls, and hazards
+├── levels.js       # 5 progressive levels with rule configs, walls, and hazards
 ├── rules.js        # Rule validation, state snapshots, and objective progress tracking
 ├── hazards.js      # Turn-based hazard resolution (spikes, crumbles, sentinels, gates)
 ├── controls.js     # Keyboard, canvas click/hover, touch swipe, and D-pad input handling

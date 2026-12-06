@@ -5,7 +5,7 @@
   "use strict";
 
   const NumberPath = (global.NumberPath = global.NumberPath || {});
-  const PROGRESS_KEY = "numberPath_progress_v1";
+  const PROGRESS_KEY = "numberPath_progress_v2";
 
   const TILE_PALETTE = [
     { top: "#38bdf8", bottom: "#0284c7", lip: "#0369a1", border: "#bae6fd", text: "#ffffff" },
@@ -252,6 +252,22 @@
         btnHowTo: document.getElementById("btn-how-to"),
         btnMute: document.getElementById("btn-mute"),
 
+        mainMenuScreen: document.getElementById("main-menu-screen"),
+        btnMenuContinue: document.getElementById("btn-menu-continue"),
+        menuContinueLabel: document.getElementById("menu-continue-label"),
+        btnMenuHowTo: document.getElementById("btn-menu-howto"),
+        btnMenuSound: document.getElementById("btn-menu-sound"),
+        btnMenuIntro: document.getElementById("btn-menu-intro"),
+        menuProgressPercent: document.getElementById("menu-progress-percent"),
+        menuProgressBar: document.getElementById("menu-progress-bar"),
+        menuProgressFill: document.getElementById("menu-progress-fill"),
+        menuCompletedCount: document.getElementById("menu-completed-count"),
+        menuBestScore: document.getElementById("menu-best-score"),
+        menuStarsCount: document.getElementById("menu-stars-count"),
+        menuLevelsGrid: document.getElementById("menu-levels-grid"),
+        menuToast: document.getElementById("menu-toast"),
+        btnResetProgress: document.getElementById("btn-reset-progress"),
+
         ruleBadge: document.getElementById("rule-badge"),
         ruleDescription: document.getElementById("rule-description"),
         ruleProgress: document.getElementById("rule-progress"),
@@ -270,18 +286,13 @@
         victoryStars: document.getElementById("victory-stars"),
         victorySubtitle: document.getElementById("victory-subtitle"),
         btnVictoryReplay: document.getElementById("btn-victory-replay"),
+        btnVictoryMenu: document.getElementById("btn-victory-menu"),
         btnVictoryNext: document.getElementById("btn-victory-next"),
 
         overlayDefeat: document.getElementById("overlay-defeat"),
         defeatReason: document.getElementById("defeat-reason"),
         btnDefeatUndo: document.getElementById("btn-defeat-undo"),
         btnDefeatRestart: document.getElementById("btn-defeat-restart"),
-
-        modalLevels: document.getElementById("modal-levels"),
-        levelsGrid: document.getElementById("levels-grid"),
-        totalStarsLabel: document.getElementById("total-stars-label"),
-        btnCloseLevels: document.getElementById("btn-close-levels"),
-        btnResetProgress: document.getElementById("btn-reset-progress"),
 
         modalHowTo: document.getElementById("modal-howto"),
         btnCloseHowTo: document.getElementById("btn-close-howto")
@@ -315,29 +326,69 @@
       return 1;
     }
 
+    calculateScore(moves, par, stars) {
+      const efficiency = Math.max(0, (par + 6 - moves) * 100);
+      return 1000 + efficiency + stars * 200;
+    }
+
     recordWin(level, moves) {
       const stars = this.calculateStars(moves, level.par);
+      const score = this.calculateScore(moves, level.par, stars);
       const prev = this.progress[level.id];
       const bestMoves = prev ? Math.min(prev.bestMoves, moves) : moves;
+      const bestScore = prev ? Math.max(prev.bestScore || 0, score) : score;
       const bestStars = prev ? Math.max(prev.stars, stars) : stars;
-      this.progress[level.id] = { bestMoves, stars: bestStars };
+      this.progress[level.id] = { bestMoves, bestScore, stars: bestStars, completed: true };
       this._saveProgress();
-      return stars;
+      return { stars, score };
     }
 
     getLevelRecord(levelId) {
       return this.progress[levelId] || null;
     }
 
+    isLevelUnlocked(index) {
+      if (index === 0) return true;
+      const prevLevel = NumberPath.LEVELS[index - 1];
+      if (!prevLevel) return false;
+      const prevRec = this.getLevelRecord(prevLevel.id);
+      return Boolean(prevRec && prevRec.completed);
+    }
+
+    getHighestUnlockedIndex() {
+      let highest = 0;
+      for (let i = 0; i < NumberPath.LEVELS.length; i += 1) {
+        if (this.isLevelUnlocked(i)) highest = i;
+      }
+      return highest;
+    }
+
     _bindButtons() {
       this.els.btnIntroPlay.addEventListener("click", () => {
+        const targetIdx = this.getHighestUnlockedIndex();
         this.hideIntro();
+        this.hideMainMenu();
+        this.callbacks.onSelectLevel(targetIdx);
         if (this.callbacks.onPlayFromIntro) this.callbacks.onPlayFromIntro();
       });
-      this.els.btnIntroLevels.addEventListener("click", () => this.openLevelsModal());
+      this.els.btnIntroLevels.addEventListener("click", () => this.openMainMenu());
       this.els.btnIntroHowTo.addEventListener("click", () => this.openHowToModal());
       this.els.btnIntroSound.addEventListener("click", () => this.callbacks.onToggleMute());
       this.els.btnHome.addEventListener("click", () => this.showIntro());
+
+      this.els.btnMenuContinue.addEventListener("click", () => {
+        const targetIdx = this.getHighestUnlockedIndex();
+        this.hideMainMenu();
+        this.hideIntro();
+        this.callbacks.onSelectLevel(targetIdx);
+        if (this.callbacks.onPlayFromIntro) this.callbacks.onPlayFromIntro();
+      });
+      this.els.btnMenuHowTo.addEventListener("click", () => this.openHowToModal());
+      this.els.btnMenuSound.addEventListener("click", () => this.callbacks.onToggleMute());
+      this.els.btnMenuIntro.addEventListener("click", () => {
+        this.hideMainMenu();
+        this.showIntro();
+      });
 
       this.els.btnPrevLevel.addEventListener("click", () => this.callbacks.onPrevLevel());
       this.els.btnNextLevel.addEventListener("click", () => this.callbacks.onNextLevel());
@@ -346,27 +397,26 @@
       this.els.btnMute.addEventListener("click", () => this.callbacks.onToggleMute());
 
       this.els.btnVictoryReplay.addEventListener("click", () => this.callbacks.onRestart());
+      this.els.btnVictoryMenu.addEventListener("click", () => this.openMainMenu());
       this.els.btnVictoryNext.addEventListener("click", () => this.callbacks.onNextLevel());
 
       this.els.btnDefeatUndo.addEventListener("click", () => this.callbacks.onUndo());
       this.els.btnDefeatRestart.addEventListener("click", () => this.callbacks.onRestart());
 
-      this.els.btnLevels.addEventListener("click", () => this.openLevelsModal());
-      this.els.btnCloseLevels.addEventListener("click", () => this.closeModals());
+      this.els.btnLevels.addEventListener("click", () => this.openMainMenu());
       this.els.btnResetProgress.addEventListener("click", () => {
         this.progress = {};
         this._saveProgress();
         this.callbacks.onProgressReset();
-        this.openLevelsModal();
+        this.renderMainMenu();
+        this.showMenuToast("Progress reset. Level 1 unlocked.");
       });
 
       this.els.btnHowTo.addEventListener("click", () => this.openHowToModal());
       this.els.btnCloseHowTo.addEventListener("click", () => this.closeModals());
 
-      [this.els.modalLevels, this.els.modalHowTo].forEach((backdrop) => {
-        backdrop.addEventListener("click", (e) => {
-          if (e.target === backdrop) this.closeModals();
-        });
+      this.els.modalHowTo.addEventListener("click", (e) => {
+        if (e.target === this.els.modalHowTo) this.closeModals();
       });
     }
 
@@ -380,6 +430,39 @@
         this.els.btnIntroSound.classList.toggle("sound-on", !isMuted);
         this.els.btnIntroSound.setAttribute("aria-pressed", String(!isMuted));
       }
+
+      if (this.els.btnMenuSound) {
+        this.els.btnMenuSound.textContent = isMuted ? "🔇 Sound: OFF" : "🔊 Sound: ON";
+      }
+    }
+
+    isMainMenuVisible() {
+      return Boolean(
+        this.els.mainMenuScreen && !this.els.mainMenuScreen.classList.contains("hidden")
+      );
+    }
+
+    openMainMenu() {
+      if (!this.els.mainMenuScreen) return;
+      this.closeModals();
+      this.renderMainMenu();
+      this.els.mainMenuScreen.classList.remove("hidden");
+    }
+
+    hideMainMenu() {
+      if (!this.els.mainMenuScreen) return;
+      this.els.mainMenuScreen.classList.add("hidden");
+    }
+
+    showMenuToast(message) {
+      const el = this.els.menuToast;
+      if (!el) return;
+      el.textContent = message;
+      el.classList.remove("hidden");
+      if (this.menuToastTimer) clearTimeout(this.menuToastTimer);
+      this.menuToastTimer = setTimeout(() => {
+        el.classList.add("hidden");
+      }, 2200);
     }
 
     isIntroVisible() {
@@ -414,7 +497,8 @@
       this.els.levelBadge.textContent = "LEVEL " + (levelIndex + 1) + " / " + totalLevels;
       this.els.levelName.textContent = level.name;
       this.els.btnPrevLevel.disabled = levelIndex === 0;
-      this.els.btnNextLevel.disabled = levelIndex >= totalLevels - 1;
+      this.els.btnNextLevel.disabled =
+        levelIndex >= totalLevels - 1 || !this.isLevelUnlocked(levelIndex + 1);
 
       this.els.ruleBadge.textContent = meta.label;
       this.els.ruleBadge.className = "rule-badge " + meta.badgeClass;
@@ -447,12 +531,12 @@
       this.els.overlayDefeat.classList.add("hidden");
     }
 
-    showVictory({ stars, moves, par, hasNext }) {
+    showVictory({ stars, score, moves, par, hasNext }) {
       const filled = "★".repeat(stars);
       const empty = "☆".repeat(3 - stars);
       this.els.victoryStars.textContent = filled + empty;
       this.els.victorySubtitle.textContent =
-        "Solved in " + moves + " moves (Par " + par + ")";
+        "Solved in " + moves + " moves (Par " + par + ") · Score: " + score.toLocaleString() + " pts";
       this.els.btnVictoryNext.textContent = hasNext ? "Next Level →" : "All Levels Clear!";
       this.els.btnVictoryNext.disabled = !hasNext;
       this.els.overlayVictory.classList.remove("hidden");
@@ -464,51 +548,112 @@
       this.els.overlayDefeat.classList.remove("hidden");
     }
 
-    openLevelsModal() {
+    renderMainMenu() {
       const levels = NumberPath.LEVELS;
-      const currentIdx = this.callbacks.getCurrentLevelIndex();
-      this.els.levelsGrid.innerHTML = "";
+      const grid = this.els.menuLevelsGrid;
+      grid.innerHTML = "";
 
+      let completedCount = 0;
       let totalStars = 0;
+      let totalScore = 0;
+
       levels.forEach((lvl, idx) => {
         const rec = this.getLevelRecord(lvl.id);
+        const unlocked = this.isLevelUnlocked(idx);
+        const completed = Boolean(rec && rec.completed);
         const stars = rec ? rec.stars : 0;
-        totalStars += stars;
+        const bestScore = rec && rec.bestScore ? rec.bestScore : 0;
 
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "level-tile" + (idx === currentIdx ? " current" : "");
+        if (completed) completedCount += 1;
+        totalStars += stars;
+        totalScore += bestScore;
+
+        const card = document.createElement("article");
+        card.className =
+          "menu-level-card " +
+          (completed ? "is-completed" : unlocked ? "is-unlocked" : "is-locked");
+
+        const ruleMeta = NumberPath.Rules.getRuleMeta(lvl.rule.mode);
+        const badgeHtml = completed
+          ? '<span class="menu-status-badge badge-completed">✓ COMPLETED</span>'
+          : unlocked
+          ? '<span class="menu-status-badge badge-ready">UNLOCKED</span>'
+          : '<span class="menu-status-badge badge-locked">🔒 LOCKED</span>';
 
         const starStr = "★".repeat(stars) + "☆".repeat(3 - stars);
-        const ruleLabel = NumberPath.Rules.getRuleMeta(lvl.rule.mode).label;
-        const bestLabel = rec ? "Best: " + rec.bestMoves : "Par: " + lvl.par;
+        const bestScoreStr = completed ? bestScore.toLocaleString() + " pts" : "—";
+        const bestMovesStr = completed ? rec.bestMoves + " (Par " + lvl.par + ")" : "Par " + lvl.par;
 
-        btn.innerHTML =
-          '<div class="level-tile-top"><span>LVL ' +
-          lvl.id +
-          '</span><span class="level-tile-stars">' +
-          starStr +
-          '</span></div>' +
-          '<div class="level-tile-name">' +
-          lvl.name +
-          '</div>' +
-          '<div class="level-tile-meta">' +
-          ruleLabel +
-          " · " +
-          bestLabel +
-          "</div>";
+        const btnClass = completed
+          ? "btn-replay-level"
+          : unlocked
+          ? "btn-play-level"
+          : "btn-locked-level";
+        const btnLabel = completed
+          ? "↻ Replay Level"
+          : unlocked
+          ? "▶ Play Level"
+          : "🔒 Complete Level " + idx;
 
-        btn.addEventListener("click", () => {
-          this.closeModals();
+        card.innerHTML =
+          '<div>' +
+          '  <div class="menu-card-top">' +
+          '    <span class="menu-card-num">LEVEL ' + lvl.id + "</span>" +
+               badgeHtml +
+          "  </div>" +
+          '  <div class="menu-card-meta-row">' +
+          '    <span class="rule-badge ' + ruleMeta.badgeClass + '">' + ruleMeta.label + "</span>" +
+          '    <span class="menu-card-stars" aria-label="' + stars + ' of 3 stars">' + starStr + "</span>" +
+          "  </div>" +
+          "</div>" +
+          "<div>" +
+          '  <h4 class="menu-card-title">' + lvl.name + "</h4>" +
+          '  <p class="menu-card-sub">' + (lvl.subtitle || (lvl.rows + "×" + lvl.cols + " Grid")) + "</p>" +
+          "</div>" +
+          '<div class="menu-card-scores">' +
+          '  <div class="menu-card-score-item">' +
+          '    <span class="menu-card-score-label">Best Score</span>' +
+          '    <span class="menu-card-score-val">' + bestScoreStr + "</span>" +
+          "  </div>" +
+          '  <div class="menu-card-score-item">' +
+          '    <span class="menu-card-score-label">Best Moves</span>' +
+          '    <span class="menu-card-score-val">' + bestMovesStr + "</span>" +
+          "  </div>" +
+          "</div>" +
+          '<button type="button" class="menu-card-btn ' + btnClass + '">' + btnLabel + "</button>";
+
+        const actionBtn = card.querySelector(".menu-card-btn");
+        actionBtn.addEventListener("click", () => {
+          if (!unlocked) {
+            if (this.callbacks.onLockedClick) this.callbacks.onLockedClick();
+            this.showMenuToast("Complete Level " + idx + " first to unlock Level " + lvl.id + "!");
+            return;
+          }
+          this.hideMainMenu();
           this.hideIntro();
           this.callbacks.onSelectLevel(idx);
+          if (this.callbacks.onPlayFromIntro) this.callbacks.onPlayFromIntro();
         });
 
-        this.els.levelsGrid.appendChild(btn);
+        grid.appendChild(card);
       });
 
-      this.els.totalStarsLabel.textContent = "★ " + totalStars + " / " + levels.length * 3 + " Stars";
-      this.els.modalLevels.classList.remove("hidden");
+      const pct = Math.round((completedCount / levels.length) * 100);
+      this.els.menuProgressPercent.textContent = pct + "%";
+      this.els.menuProgressFill.style.width = pct + "%";
+      this.els.menuProgressBar.setAttribute("aria-valuenow", String(pct));
+      this.els.menuCompletedCount.textContent = completedCount + " / " + levels.length;
+      this.els.menuBestScore.textContent = totalScore.toLocaleString() + " pts";
+      this.els.menuStarsCount.textContent = "★ " + totalStars + " / " + levels.length * 3;
+
+      const highestIdx = this.getHighestUnlockedIndex();
+      const highestLvl = levels[highestIdx];
+      this.els.menuContinueLabel.textContent =
+        completedCount === levels.length
+          ? "Replay Level " + highestLvl.id
+          : completedCount === 0
+          ? "Play Level 1"
+          : "Continue: Level " + highestLvl.id;
     }
 
     openHowToModal() {
@@ -516,15 +661,11 @@
     }
 
     closeModals() {
-      this.els.modalLevels.classList.add("hidden");
       this.els.modalHowTo.classList.add("hidden");
     }
 
     isModalOpen() {
-      return (
-        !this.els.modalLevels.classList.contains("hidden") ||
-        !this.els.modalHowTo.classList.contains("hidden")
-      );
+      return !this.els.modalHowTo.classList.contains("hidden");
     }
   }
 
