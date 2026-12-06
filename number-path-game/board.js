@@ -124,8 +124,9 @@
     }
 
     computeMetrics(level) {
-      const pad = Math.max(10, Math.floor(this.logicalSize * 0.025));
-      const gap = Math.max(5, Math.floor(this.logicalSize * 0.014));
+      const compact = this.logicalSize < 420;
+      const pad = compact ? 6 : Math.max(10, Math.floor(this.logicalSize * 0.025));
+      const gap = compact ? 4 : Math.max(5, Math.floor(this.logicalSize * 0.014));
       const maxDim = Math.max(level.rows, level.cols);
       const usable = this.logicalSize - pad * 2 - gap * (maxDim - 1);
       const cellSize = Math.floor(usable / maxDim);

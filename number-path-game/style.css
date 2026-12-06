@@ -37,6 +37,7 @@
 html,
 body {
   min-height: 100%;
+  overflow-x: hidden;
   background: radial-gradient(circle at 18% 12%, #172447 0%, var(--bg-deep) 58%);
   color: var(--text-primary);
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -50,6 +51,9 @@ button {
   border: none;
   background: none;
   color: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
 
 kbd {
@@ -73,6 +77,7 @@ kbd {
   min-height: 100dvh;
   margin: 0 auto;
   padding: 12px 18px 16px;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -438,7 +443,7 @@ kbd {
 
 .canvas-frame {
   position: relative;
-  width: min(100%, calc(100dvh - 196px), 580px);
+  width: min(100%, calc(100dvh - 280px), 540px);
   aspect-ratio: 1 / 1;
   background: linear-gradient(160deg, #0d1426 0%, #090e1c 100%);
   border: 2px solid rgba(56, 189, 248, 0.28);
@@ -463,20 +468,22 @@ kbd {
 /* Toast Notification */
 .game-toast {
   position: absolute;
-  bottom: 20px;
+  bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 9px 18px;
-  border-radius: 999px;
+  max-width: calc(100% - 20px);
+  padding: 9px 16px;
+  border-radius: 16px;
   background: rgba(15, 23, 42, 0.94);
   border: 1px solid var(--accent-amber);
   color: #fef3c7;
   font-size: 0.86rem;
   font-weight: 600;
+  text-align: center;
   pointer-events: none;
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45);
   z-index: 5;
-  white-space: nowrap;
+  white-space: normal;
   animation: toastPop 0.2s ease-out;
 }
 
@@ -505,12 +512,13 @@ kbd {
 .stage-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(7, 11, 22, 0.78);
+  background: rgba(7, 11, 22, 0.82);
   backdrop-filter: blur(6px);
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
-  padding: 20px;
+  overflow-y: auto;
+  padding: 14px;
   z-index: 10;
   animation: fadeIn 0.2s ease;
 }
@@ -775,6 +783,7 @@ kbd {
   grid-template-columns: repeat(3, 44px);
   grid-template-rows: repeat(3, 38px);
   gap: 6px;
+  touch-action: none;
 }
 
 .dpad-btn {
@@ -1029,8 +1038,8 @@ kbd {
   font-size: 0.84rem;
 }
 
-/* Responsive */
-@media (max-width: 920px) {
+/* Responsive Tablet & Mobile Breakpoints */
+@media (max-width: 960px) {
   .app-shell {
     min-height: auto;
   }
@@ -1046,11 +1055,11 @@ kbd {
   .canvas-stage.has-tutorial .board-rule-banner,
   .canvas-stage.has-tutorial .tutorial-coach,
   .canvas-stage.has-tutorial .canvas-frame {
-    width: min(100%, 560px);
+    width: min(100%, 540px);
   }
 
   .side-panel {
-    max-width: 560px;
+    max-width: 540px;
     width: 100%;
     margin: 0 auto;
   }
@@ -1083,7 +1092,8 @@ kbd {
   justify-content: center;
   padding: 20px;
   background: radial-gradient(circle at 20% 15%, #1e2d5a 0%, #0d152b 52%, #070b16 100%);
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   transition: opacity 0.35s ease, transform 0.35s ease;
 }
 
@@ -1206,6 +1216,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 24px;
 }
@@ -1343,7 +1354,8 @@ kbd {
   inset: 0;
   z-index: 38;
   overflow-y: auto;
-  padding: 24px 20px 36px;
+  overflow-x: hidden;
+  padding: 20px 16px 32px;
   background: radial-gradient(circle at 18% 10%, #1d2d57 0%, #0b1224 58%, #070b15 100%);
   animation: fadeIn 0.22s ease;
 }
@@ -1525,7 +1537,7 @@ kbd {
 
 .menu-levels-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
   gap: 16px;
 }
 
@@ -1933,8 +1945,8 @@ kbd {
 }
 
 .dpad-grid-dock {
-  grid-template-columns: repeat(3, 46px);
-  grid-template-rows: repeat(3, 36px);
+  grid-template-columns: repeat(3, 50px);
+  grid-template-rows: repeat(3, 44px);
   gap: 5px;
 }
 
@@ -1944,6 +1956,10 @@ kbd {
   gap: 10px;
   flex: 1;
   max-width: 560px;
+}
+
+.bottom-hud-actions .action-btn {
+  min-height: 44px;
 }
 
 .action-btn-pause {
@@ -2040,6 +2056,33 @@ kbd {
     min-height: 46px;
     font-size: 0.94rem;
     padding: 10px 12px;
+  }
+
+  .pill-btn,
+  .icon-btn,
+  .menu-card-btn,
+  .btn-primary,
+  .btn-secondary {
+    min-height: 44px;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .menu-header {
+    padding: 12px 14px;
+  }
+
+  .menu-header-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .menu-header-actions > button {
+    flex: 1 1 calc(50% - 6px);
   }
 }
 
