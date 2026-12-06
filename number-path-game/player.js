@@ -1,10 +1,14 @@
 /* ==========================================================================
-   player.js — Player State, Smooth Movement, Trail & Canvas Rendering
+   player.js — Animated 2D Player Character, Smooth Movement & Trail
    ========================================================================== */
 (function (global) {
   "use strict";
 
   const NumberPath = (global.NumberPath = global.NumberPath || {});
+
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
 
   class Player {
     constructor(startPos) {
@@ -12,6 +16,11 @@
       this.c = 0;
       this.vr = 0;
       this.vc = 0;
+      this.fromR = 0;
+      this.fromC = 0;
+      this.moveProgress = 1;
+      this.moveDuration = 0.14;
+      this.landSquash = 0;
       this.moves = 0;
       this.facing = { dr: -1, dc: 0 };
       this.trail = [];
@@ -26,6 +35,10 @@
       this.c = startPos.c;
       this.vr = startPos.r;
       this.vc = startPos.c;
+      this.fromR = startPos.r;
+      this.fromC = startPos.c;
+      this.moveProgress = 1;
+      this.landSquash = 0;
       this.moves = 0;
       this.facing = { dr: -1, dc: 0 };
       this.trail = [{ r: startPos.r, c: startPos.c }];
@@ -37,15 +50,18 @@
         dr: Math.sign(r - this.r),
         dc: Math.sign(c - this.c)
       };
+      this.fromR = this.vr;
+      this.fromC = this.vc;
       this.r = r;
       this.c = c;
+      this.moveProgress = 0;
       this.moves += 1;
       this.trail.push({ r, c });
     }
 
     triggerBump(dr, dc) {
       this.facing = { dr, dc };
-      this.bumpOffset = { dr, dc, timer: 0.16 };
+      this.bumpOffset = { dr, dc, timer: 0.18 };
     }
 
     createSnapshot() {
@@ -59,8 +75,11 @@
     }
 
     restoreSnapshot(snap) {
+      this.fromR = this.vr;
+      this.fromC = this.vc;
       this.r = snap.r;
       this.c = snap.c;
+      this.moveProgress = 0;
       this.moves = snap.moves;
       this.facing = { ...snap.facing };
       this.trail = snap.trail.map((p) => ({ r: p.r, c: p.c }));
@@ -68,12 +87,24 @@
     }
 
     update(dt) {
-      const lerpSpeed = Math.min(1, dt * 18);
-      this.vr += (this.r - this.vr) * lerpSpeed;
-      this.vc += (this.c - this.vc) * lerpSpeed;
+      if (this.moveProgress < 1) {
+        this.moveProgress = Math.min(1, this.moveProgress + dt / this.moveDuration);
+        const eased = easeOutCubic(this.moveProgress);
+        this.vr = this.fromR + (this.r - this.fromR) * eased;
+        this.vc = this.fromC + (this.c - this.fromC) * eased;
+        if (this.moveProgress >= 1) {
+          this.vr = this.r;
+          this.vc = this.c;
+          this.landSquash = 1;
+        }
+      } else {
+        this.vr = this.r;
+        this.vc = this.c;
+      }
 
-      if (Math.abs(this.r - this.vr) < 0.002) this.vr = this.r;
-      if (Math.abs(this.c - this.vc) < 0.002) this.vc = this.c;
+      if (this.landSquash > 0) {
+        this.landSquash = Math.max(0, this.landSquash - dt * 6);
+      }
 
       if (this.bumpOffset.timer > 0) {
         this.bumpOffset.timer = Math.max(0, this.bumpOffset.timer - dt);
@@ -99,7 +130,7 @@
       ctx.lineJoin = "round";
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(167, 139, 250, 0.55)";
+      ctx.strokeStyle = "rgba(167, 139, 250, 0.58)";
       ctx.lineWidth = Math.max(2, metrics.cellSize * 0.05);
       ctx.stroke();
       ctx.restore();
@@ -112,25 +143,59 @@
       let bumpX = 0;
       let bumpY = 0;
       if (this.bumpOffset.timer > 0) {
-        const progress = this.bumpOffset.timer / 0.16;
-        const mag = Math.sin(progress * Math.PI) * metrics.cellSize * 0.18;
+        const progress = this.bumpOffset.timer / 0.18;
+        const mag = Math.sin(progress * Math.PI) * metrics.cellSize * 0.19;
         bumpX = this.bumpOffset.dc * mag;
         bumpY = this.bumpOffset.dr * mag;
       }
 
+      // Hop arc during tile step & celebratory bounce on victory
+      const isStepping = this.moveProgress < 1;
+      const stepArc = isStepping ? Math.sin(this.moveProgress * Math.PI) : 0;
+      const victoryHop = status === "victory" ? Math.abs(Math.sin(timeSec * 6.5)) * 0.14 : 0;
+      const idleBob = !isStepping && status === "playing" ? Math.sin(timeSec * 4.2) * 0.035 : 0;
+
+      const liftY = -(stepArc * 0.18 + victoryHop + idleBob) * metrics.cellSize;
+
+      // Squash & stretch factors
+      let scaleX = 1;
+      let scaleY = 1;
+      if (isStepping) {
+        scaleX = 0.94 + stepArc * 0.08;
+        scaleY = 1.06 - stepArc * 0.06;
+      } else if (this.landSquash > 0) {
+        const sq = Math.sin(this.landSquash * Math.PI) * 0.14;
+        scaleX = 1 + sq;
+        scaleY = 1 - sq;
+      }
+
       const px = center.x + bumpX;
-      const py = center.y + bumpY;
-      const pulse = 1 + Math.sin(timeSec * 5) * 0.035;
-      const radius = metrics.cellSize * 0.31 * pulse;
+      const py = center.y + bumpY + liftY;
+      const radius = metrics.cellSize * 0.28;
 
       ctx.save();
+
+      // Soft ground shadow (shrinks slightly as character hops)
+      const shadowScale = Math.max(0.65, 1 - stepArc * 0.35 - victoryHop * 1.4);
+      ctx.fillStyle = "rgba(4, 8, 20, 0.48)";
+      ctx.beginPath();
+      ctx.ellipse(
+        center.x + bumpX,
+        center.y + bumpY + radius * 0.95,
+        radius * 0.85 * shadowScale,
+        radius * 0.3 * shadowScale,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
 
       // Outer neon aura
       const auraColor =
         status === "defeat"
           ? "rgba(251, 113, 133, 0.45)"
           : status === "victory"
-          ? "rgba(52, 211, 153, 0.55)"
+          ? "rgba(52, 211, 153, 0.58)"
           : "rgba(56, 189, 248, 0.42)";
 
       const aura = ctx.createRadialGradient(px, py, radius * 0.2, px, py, radius * 1.9);
@@ -141,13 +206,33 @@
       ctx.arc(px, py, radius * 1.9, 0, Math.PI * 2);
       ctx.fill();
 
-      // Main runner sphere
+      // Apply character squash & stretch around character center
+      ctx.translate(px, py);
+      ctx.scale(scaleX, scaleY);
+
+      // Cute top antenna / crest
+      const antSway = Math.sin(timeSec * 5) * 2.2 - this.facing.dc * 2.5;
+      ctx.strokeStyle = status === "defeat" ? "#fda4af" : "#bae6fd";
+      ctx.lineWidth = Math.max(2, radius * 0.14);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, -radius * 0.88);
+      ctx.quadraticCurveTo(antSway * 0.5, -radius * 1.25, antSway, -radius * 1.38);
+      ctx.stroke();
+
+      ctx.fillStyle =
+        status === "defeat" ? "#fb7185" : status === "victory" ? "#fde047" : "#34d399";
+      ctx.beginPath();
+      ctx.arc(antSway, -radius * 1.4, Math.max(2.5, radius * 0.18), 0, Math.PI * 2);
+      ctx.fill();
+
+      // Character rounded body (cute 2D puzzle buddy)
       const bodyGrad = ctx.createRadialGradient(
-        px - radius * 0.3,
-        py - radius * 0.3,
+        -radius * 0.3,
+        -radius * 0.35,
         radius * 0.12,
-        px,
-        py,
+        0,
+        0,
         radius
       );
       if (status === "defeat") {
@@ -166,30 +251,70 @@
 
       ctx.fillStyle = bodyGrad;
       ctx.beginPath();
-      ctx.arc(px, py, radius, 0, Math.PI * 2);
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
       ctx.stroke();
 
-      // Directional visor / eyes
-      const fx = this.facing.dc;
-      const fy = this.facing.dr;
-      const perpX = -fy;
-      const perpY = fx;
-      const eyeForward = radius * 0.28;
-      const eyeSpread = radius * 0.26;
-      const eyeRadius = Math.max(2.2, radius * 0.14);
-
-      ctx.fillStyle = "#091020";
+      // Soft cheek highlights
+      ctx.fillStyle = "rgba(251, 113, 133, 0.36)";
+      const lookX = this.facing.dc * radius * 0.2;
+      const lookY = this.facing.dr * radius * 0.18;
       [-1, 1].forEach((side) => {
-        const ex = px + fx * eyeForward + perpX * eyeSpread * side;
-        const ey = py + fy * eyeForward + perpY * eyeSpread * side;
         ctx.beginPath();
-        ctx.arc(ex, ey, eyeRadius, 0, Math.PI * 2);
+        ctx.arc(lookX + side * radius * 0.42, lookY + radius * 0.2, radius * 0.13, 0, Math.PI * 2);
         ctx.fill();
       });
+
+      // Expressive eyes (look in facing direction, blink periodically, X on defeat)
+      const eyeSpread = radius * 0.3;
+      const eyeR = Math.max(2.2, radius * 0.15);
+      const blinkCycle = timeSec % 3.6;
+      const isBlinking = status === "playing" && blinkCycle > 3.46;
+
+      if (status === "defeat") {
+        ctx.strokeStyle = "#091020";
+        ctx.lineWidth = Math.max(1.8, radius * 0.11);
+        [-1, 1].forEach((side) => {
+          const ex = lookX + side * eyeSpread;
+          const ey = lookY - radius * 0.06;
+          const d = eyeR * 0.9;
+          ctx.beginPath();
+          ctx.moveTo(ex - d, ey - d);
+          ctx.lineTo(ex + d, ey + d);
+          ctx.moveTo(ex + d, ey - d);
+          ctx.lineTo(ex - d, ey + d);
+          ctx.stroke();
+        });
+      } else if (isBlinking) {
+        ctx.strokeStyle = "#091020";
+        ctx.lineWidth = Math.max(1.8, radius * 0.11);
+        [-1, 1].forEach((side) => {
+          const ex = lookX + side * eyeSpread;
+          const ey = lookY - radius * 0.06;
+          ctx.beginPath();
+          ctx.moveTo(ex - eyeR, ey);
+          ctx.lineTo(ex + eyeR, ey);
+          ctx.stroke();
+        });
+      } else {
+        [-1, 1].forEach((side) => {
+          const ex = lookX + side * eyeSpread;
+          const ey = lookY - radius * 0.06;
+          ctx.fillStyle = "#091020";
+          ctx.beginPath();
+          ctx.arc(ex, ey, eyeR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Eye catchlight
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(ex - eyeR * 0.3, ey - eyeR * 0.3, eyeR * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
 
       ctx.restore();
     }

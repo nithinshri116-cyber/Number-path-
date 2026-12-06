@@ -124,15 +124,17 @@
     tryMove(dr, dc) {
       if (this.ui.isModalOpen() || this.ui.isIntroVisible() || this.ui.isMainMenuVisible()) return;
       if (this.status !== "playing") return;
+      if (Math.abs(dr) + Math.abs(dc) !== 1) return;
 
       const lvl = this.level;
       const nr = this.player.r + dr;
       const nc = this.player.c + dc;
 
-      // 1. Bounds check
+      // 1. Bounds check — prevent movement outside the board
       if (nr < 0 || nr >= lvl.rows || nc < 0 || nc >= lvl.cols) {
         this.player.triggerBump(dr, dc);
         this.audio.playInvalid();
+        this.ui.showToast("Cannot move outside the board!", "warning");
         return;
       }
 
