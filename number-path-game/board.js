@@ -390,7 +390,7 @@
           const dangerZone = Hazards.getDangerZoneAt(hazardState, r, c);
           const tempBlock = Hazards.getTempBlockedAt(hazardState, r, c);
           const safeTile = Hazards.getSafeTileAt(hazardState, r, c);
-          const opTile = Rules.getOpTileAt(level, r, c);
+          const specialTile = Rules.getSpecialTileAt(level, r, c);
           const crumble = Hazards.getCrumbleAt(hazardState, r, c);
           const spike = Hazards.getSpikeAt(hazardState, r, c);
           const gate = Hazards.getGateAt(hazardState, r, c);
@@ -507,24 +507,33 @@
               border: "#fde047",
               borderWidth: 2
             });
-          } else if (opTile) {
-            // Special Operation Tile (activates next stage)
-            const opUsed = ruleState.activatedOpKeys && ruleState.activatedOpKeys.indexOf(key) !== -1;
-            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, opUsed
-              ? {
-                  top: "#065f46",
-                  bottom: "#064e3b",
-                  lip: "#022c22",
-                  border: "#6ee7b7",
-                  borderWidth: 1.8
-                }
-              : {
-                  top: "#9333ea",
-                  bottom: "#6b21a8",
-                  lip: "#3b0764",
-                  border: "#fde047",
-                  borderWidth: 2.2
-                });
+          } else if (specialTile) {
+            const stUsed = Rules.isSpecialTileUsed(ruleState, r, c);
+            if (stUsed) {
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#065f46",
+                bottom: "#064e3b",
+                lip: "#022c22",
+                border: "#6ee7b7",
+                borderWidth: 1.8
+              });
+            } else {
+              const palByType = {
+                addition: { top: "#0ea5e9", bottom: "#0284c7", lip: "#075985", border: "#bae6fd", borderWidth: 2.2 },
+                subtraction: { top: "#f97316", bottom: "#c2410c", lip: "#7c2d12", border: "#fed7aa", borderWidth: 2.2 },
+                multiplication: { top: "#9333ea", bottom: "#6b21a8", lip: "#3b0764", border: "#e9d5ff", borderWidth: 2.2 },
+                checkpoint: { top: "#14b8a6", bottom: "#0f766e", lip: "#134e4a", border: "#99f6e4", borderWidth: 2.2 },
+                bonus: { top: "#fbbf24", bottom: "#d97706", lip: "#92400e", border: "#fef08a", borderWidth: 2.2 }
+              };
+              drawBevelTile(
+                ctx,
+                pos.x,
+                pos.y,
+                cellSize,
+                tileRadius,
+                palByType[specialTile.type] || palByType.addition
+              );
+            }
           } else if (numTile) {
             const collected = Rules.isCollected(ruleState, r, c);
             const discoveredInvalid = Rules.isDiscoveredInvalid(ruleState, r, c);
@@ -722,17 +731,73 @@
             ctx.restore();
           }
 
-          // Special Operation Tile Badge
-          if (opTile) {
-            const opUsed = ruleState.activatedOpKeys && ruleState.activatedOpKeys.indexOf(key) !== -1;
+          // Unique Visual Design for Each of the 5 Special Tiles
+          if (specialTile) {
+            const stUsed = Rules.isSpecialTileUsed(ruleState, r, c);
+            const stType = specialTile.type || "addition";
             ctx.save();
-            ctx.fillStyle = opUsed ? "#a7f3d0" : "#fef08a";
+
+            if (!stUsed) {
+              if (stType === "addition") {
+                // Circular cyan medallion
+                ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
+                ctx.beginPath();
+                ctx.arc(center.x, center.y - 4, cellSize * 0.25, 0, Math.PI * 2);
+                ctx.fill();
+              } else if (stType === "subtraction") {
+                // Diamond coral emblem frame
+                const d = cellSize * 0.27;
+                ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+                ctx.beginPath();
+                ctx.moveTo(center.x, center.y - 4 - d);
+                ctx.lineTo(center.x + d, center.y - 4);
+                ctx.lineTo(center.x, center.y - 4 + d);
+                ctx.lineTo(center.x - d, center.y - 4);
+                ctx.closePath();
+                ctx.fill();
+              } else if (stType === "multiplication") {
+                // Pulsing violet ring
+                ctx.strokeStyle = "rgba(253, 224, 71, 0.65)";
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.arc(center.x, center.y - 4, cellSize * 0.25, 0, Math.PI * 2);
+                ctx.stroke();
+              } else if (stType === "checkpoint") {
+                // Beacon ring
+                const bPulse = 0.22 + Math.sin(timeSec * 5) * 0.04;
+                ctx.strokeStyle = "rgba(204, 251, 241, 0.7)";
+                ctx.lineWidth = 2;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.arc(center.x, center.y - 4, cellSize * bPulse, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+              } else if (stType === "bonus") {
+                // Sparkling golden shimmer
+                const gAlpha = 0.4 + 0.4 * Math.sin(timeSec * 6);
+                ctx.strokeStyle = "rgba(255, 255, 255, " + gAlpha.toFixed(2) + ")";
+                ctx.lineWidth = 2;
+                drawRoundedRect(ctx, pos.x + 5, pos.y + 4, cellSize - 10, cellSize - 14, Math.max(5, tileRadius - 3));
+                ctx.stroke();
+              }
+            }
+
+            ctx.fillStyle = stUsed
+              ? "#a7f3d0"
+              : stType === "bonus"
+              ? "#1e1b4b"
+              : "#ffffff";
             ctx.font = "900 " + Math.floor(cellSize * 0.34) + "px sans-serif";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText("⚡" + opTile.symbol, center.x, center.y - 3);
+            ctx.fillText(specialTile.symbol || "★", center.x, center.y - 5);
+
             ctx.font = "800 " + Math.max(9, Math.floor(cellSize * 0.14)) + "px sans-serif";
-            ctx.fillText(opTile.label || "OP", center.x, pos.y + cellSize - Math.max(10, cellSize * 0.16));
+            ctx.fillText(
+              stUsed ? "DONE" : specialTile.label || stType.toUpperCase(),
+              center.x,
+              pos.y + cellSize - Math.max(10, cellSize * 0.16)
+            );
             ctx.restore();
           }
 

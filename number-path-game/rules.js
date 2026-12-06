@@ -379,38 +379,131 @@
   }
 
   function getOpTileAt(level, r, c) {
-    if (!level || !level.opTiles) return null;
-    return level.opTiles.find((op) => op.r === r && op.c === c) || null;
+    return getSpecialTileAt(level, r, c);
+  }
+
+  function getSpecialTileAt(level, r, c) {
+    if (!level) return null;
+    if (Array.isArray(level.specialTiles)) {
+      const found = level.specialTiles.find((st) => st.r === r && st.c === c);
+      if (found) return found;
+    }
+    if (Array.isArray(level.opTiles)) {
+      const op = level.opTiles.find((o) => o.r === r && o.c === c);
+      if (op) {
+        const inferredType =
+          op.symbol === "−" || op.symbol === "-"
+            ? "subtraction"
+            : op.symbol === "×" || op.symbol === "*"
+            ? "multiplication"
+            : "addition";
+        return { ...op, type: op.type || inferredType };
+      }
+    }
+    return null;
+  }
+
+  function isSpecialTileUsed(ruleState, r, c) {
+    return ruleState.activatedOpKeys.indexOf(tileKey(r, c)) !== -1;
   }
 
   function activateOperationTile(ruleState, opTile) {
-    if (!opTile) return { ruleChanged: false };
-    const key = tileKey(opTile.r, opTile.c);
+    return activateSpecialTile(ruleState, opTile);
+  }
+
+  function activateSpecialTile(ruleState, specialTile) {
+    if (!specialTile) return { activated: false, ruleChanged: false };
+    const key = tileKey(specialTile.r, specialTile.c);
     if (ruleState.activatedOpKeys.indexOf(key) !== -1) {
-      return { ruleChanged: false };
+      return { activated: false, ruleChanged: false };
     }
     ruleState.activatedOpKeys.push(key);
 
+    const type = specialTile.type || "addition";
+    let ruleChanged = false;
+    let previousRule = { ...getActiveRule(ruleState) };
+    let newRule = previousRule;
+
+    // 1. Stage switch if targetStage is provided
     if (
-      opTile.targetStage !== undefined &&
-      opTile.targetStage !== ruleState.stageIndex &&
-      opTile.targetStage < ruleState.stages.length
+      specialTile.targetStage !== undefined &&
+      specialTile.targetStage !== ruleState.stageIndex &&
+      specialTile.targetStage < ruleState.stages.length
     ) {
-      const previousRule = { ...getActiveRule(ruleState) };
-      ruleState.stageIndex = opTile.targetStage;
+      ruleState.stageIndex = specialTile.targetStage;
       ruleState.challengeIndex = 0;
-      const newRule = { ...getActiveRule(ruleState) };
+      newRule = { ...getActiveRule(ruleState) };
       _syncActiveRuleProps(ruleState, newRule);
       ruleState.discoveredInvalidKeys = [];
-      return {
-        ruleChanged: true,
-        previousRule,
-        newRule,
-        stageNumber: ruleState.stageIndex + 1,
-        totalStages: ruleState.stages.length
-      };
+      ruleChanged = true;
     }
-    return { ruleChanged: false };
+
+    // 2. Direct challenge override (e.g. Addition/Subtraction/Multiplication tile)
+    if (specialTile.challenge) {
+      const stage = ruleState.stages[ruleState.stageIndex];
+      const opModeMap = {
+        addition: "OP_ADDITION",
+        subtraction: "OP_SUBTRACTION",
+        multiplication: "OP_MULTIPLICATION"
+      };
+      if (opModeMap[type]) {
+        stage.rule = { ...stage.rule, mode: opModeMap[type] };
+        _syncActiveRuleProps(ruleState, stage.rule);
+        newRule = { ...stage.rule };
+      }
+      stage.challenges = [{ ...specialTile.challenge }];
+      ruleState.challengeIndex = 0;
+      ruleState.discoveredInvalidKeys = [];
+      ruleChanged = true;
+    }
+
+    // 3. Points & visual effect metadata
+    let pointsAwarded = 0;
+    let effectText = "";
+    let color = "#38bdf8";
+    let isCheckpoint = false;
+
+    if (type === "bonus") {
+      pointsAwarded = specialTile.bonusPoints || 250;
+      ruleState.score += pointsAwarded;
+      effectText = "★ +" + pointsAwarded + " BONUS!";
+      color = "#fbbf24";
+    } else if (type === "checkpoint") {
+      pointsAwarded = specialTile.bonusPoints !== undefined ? specialTile.bonusPoints : 50;
+      ruleState.score += pointsAwarded;
+      isCheckpoint = true;
+      effectText = "⚑ CHECKPOINT!";
+      color = "#2dd4bf";
+    } else if (type === "addition") {
+      pointsAwarded = 30;
+      ruleState.score += pointsAwarded;
+      effectText = "＋ ADDITION!";
+      color = "#38bdf8";
+    } else if (type === "subtraction") {
+      pointsAwarded = 30;
+      ruleState.score += pointsAwarded;
+      effectText = "－ SUBTRACTION!";
+      color = "#fb923c";
+    } else if (type === "multiplication") {
+      pointsAwarded = 30;
+      ruleState.score += pointsAwarded;
+      effectText = "× MULTIPLY!";
+      color = "#c084fc";
+    }
+
+    return {
+      activated: true,
+      type,
+      ruleChanged,
+      previousRule,
+      newRule,
+      isCheckpoint,
+      pointsAwarded,
+      effectText,
+      color,
+      stageNumber: ruleState.stageIndex + 1,
+      totalStages: ruleState.stages.length
+    };
   }
 
   function getStageInfo(ruleState) {
@@ -949,7 +1042,10 @@
     getActiveRule,
     getActiveChallenge,
     getOpTileAt,
+    getSpecialTileAt,
+    isSpecialTileUsed,
     activateOperationTile,
+    activateSpecialTile,
     getStageInfo,
     getNewlyValidTiles,
     createRuleState,

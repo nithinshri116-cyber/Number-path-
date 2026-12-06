@@ -632,15 +632,18 @@
       );
     }
 
+    pulseRuleBanner() {
+      if (!this.els.boardRuleBanner) return;
+      this.els.boardRuleBanner.classList.remove("rule-banner-shift");
+      void this.els.boardRuleBanner.offsetWidth;
+      this.els.boardRuleBanner.classList.add("rule-banner-shift");
+    }
+
     showRuleChange({ stageNumber, totalStages, newRule, challenge }) {
       const meta = NumberPath.Rules.getRuleMeta(newRule);
 
       // Animate banner shift
-      if (this.els.boardRuleBanner) {
-        this.els.boardRuleBanner.classList.remove("rule-banner-shift");
-        void this.els.boardRuleBanner.offsetWidth;
-        this.els.boardRuleBanner.classList.add("rule-banner-shift");
-      }
+      this.pulseRuleBanner();
 
       if (this.els.overlayRuleChange) {
         this.els.ruleChangeKicker.textContent =

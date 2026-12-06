@@ -137,9 +137,48 @@
           ]
         }
       ],
-      opTiles: [
-        { r: 4, c: 2, targetStage: 1, symbol: "−", label: "SUB" },
-        { r: 2, c: 3, targetStage: 2, symbol: "×", label: "MUL" }
+      specialTiles: [
+        {
+          r: 3,
+          c: 1,
+          type: "addition",
+          symbol: "＋",
+          label: "ADD",
+          targetStage: 0,
+          challenge: { left: 4, op: "+", target: 12 }
+        },
+        {
+          r: 4,
+          c: 2,
+          type: "subtraction",
+          symbol: "−",
+          label: "SUB",
+          targetStage: 1
+        },
+        {
+          r: 2,
+          c: 3,
+          type: "multiplication",
+          symbol: "×",
+          label: "MUL",
+          targetStage: 2
+        },
+        {
+          r: 0,
+          c: 3,
+          type: "checkpoint",
+          symbol: "⚑",
+          label: "CP",
+          bonusPoints: 50
+        },
+        {
+          r: 5,
+          c: 2,
+          type: "bonus",
+          symbol: "★",
+          label: "+250",
+          bonusPoints: 250
+        }
       ],
       mistakePenalty: { scorePenalty: 60, movePenalty: 0, maxMistakes: 5, maxLives: 3 },
       walls: [
@@ -148,7 +187,7 @@
       numbers: mapNumbers([
         [5, 1, 5],  [5, 3, 7],  [5, 4, 9],  [5, 5, 12],
         [4, 0, 3],  [4, 1, 8],  [4, 3, 2],  [4, 5, 14],
-        [3, 0, 6],  [3, 1, 9],  [3, 2, 4],  [3, 3, 6],  [3, 4, 10], [3, 5, 15],
+        [3, 0, 6],  [3, 2, 4],  [3, 3, 6],  [3, 4, 10], [3, 5, 15],
         [2, 0, 11], [2, 1, 7],  [2, 2, 13], [2, 4, 4],  [2, 5, 16],
         [1, 1, 8],  [1, 2, 12], [1, 3, 9],  [1, 4, 3],  [1, 5, 4],
         [0, 0, 14], [0, 1, 5],  [0, 2, 18], [0, 4, 7]
@@ -162,9 +201,7 @@
         tempBlocked: [
           { r: 3, c: 4, period: 3, warningOn: 1, blockedOn: 2 }
         ],
-        safeTiles: [
-          [5, 2], [0, 3]
-        ],
+        safeTiles: [],
         crumbles: [],
         sentinels: [
           { path: [[1, 1], [1, 2], [2, 2], [2, 1]], index: 0, dir: 1, pattern: "loop" }

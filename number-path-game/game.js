@@ -249,10 +249,11 @@
       const toPos = { r: nr, c: nc };
       this.player.moveTo(nr, nc);
 
-      // Apply number collection, special operation tiles & live score updates
+      // Apply number collection, special tiles & live score updates
       let collectedNow = false;
+      let specialActivated = null;
       let ruleChangeInfo = null;
-      const opTile = NumberPath.Rules.getOpTileAt(lvl, nr, nc);
+      const specialTile = NumberPath.Rules.getSpecialTileAt(lvl, nr, nc);
       if (numTile) {
         const outcome = NumberPath.Rules.applyNumberTile(this.ruleState, numTile);
         collectedNow = outcome.newlyCollected;
@@ -264,17 +265,18 @@
             this.board.spawnFloatingText(nr, nc, "+" + outcome.pointsAwarded, "#34d399");
           }
           if (outcome.ruleChanged) {
-            ruleChangeInfo = outcome;
+            ruleChangeInfo = { ...outcome, fromCheckpointCount: true };
           }
         }
-      } else if (opTile) {
-        const opOutcome = NumberPath.Rules.activateOperationTile(this.ruleState, opTile);
-        const safePts = NumberPath.Rules.applySafeTileScore(this.ruleState, nr, nc);
-        if (safePts > 0) {
-          this.board.spawnFloatingText(nr, nc, "+" + safePts, "#fde047");
-        }
-        if (opOutcome.ruleChanged) {
-          ruleChangeInfo = opOutcome;
+      } else if (specialTile) {
+        const stOutcome = NumberPath.Rules.activateSpecialTile(this.ruleState, specialTile);
+        if (stOutcome.activated) {
+          specialActivated = stOutcome;
+          this.board.spawnBurst(nr, nc, stOutcome.color, 18);
+          this.board.spawnFloatingText(nr, nc, stOutcome.effectText, stOutcome.color);
+          if (stOutcome.ruleChanged) {
+            ruleChangeInfo = { ...stOutcome, fromSpecialTile: true };
+          }
         }
       } else if (!isGoal) {
         const safePts = NumberPath.Rules.applySafeTileScore(this.ruleState, nr, nc);
@@ -358,15 +360,26 @@
         return;
       }
 
-      if (!collectedNow && !hazardOutcome.switchToggled) {
+      if (!collectedNow && !hazardOutcome.switchToggled && !specialActivated) {
         this.audio.playStep();
       }
 
       // Synchronously update HUD & displayed rule instruction first
       this._syncHUD();
 
-      // Trigger Rule-Change Animation, Highlight Newly Valid Tiles & Pause for Comprehension
-      if (ruleChangeInfo) {
+      // Special Tile Effect Feedback & Continuous Gameplay
+      if (specialActivated) {
+        if (specialActivated.ruleChanged) {
+          this.audio.playRuleShift();
+          const newlyValid = NumberPath.Rules.getNewlyValidTiles(this.ruleState, lvl);
+          this.board.triggerRuleChange(toPos, newlyValid);
+          this.ui.pulseRuleBanner();
+        } else {
+          this.audio.playCollect(4);
+        }
+        this.ui.showToast(specialActivated.effectText, "success");
+      } else if (ruleChangeInfo) {
+        // Checkpoint count rule-change animation + comprehension overlay
         this.audio.playRuleShift();
         const newlyValid = NumberPath.Rules.getNewlyValidTiles(this.ruleState, lvl);
         this.board.triggerRuleChange(toPos, newlyValid);
