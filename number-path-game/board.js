@@ -98,6 +98,7 @@
       this.successWave = null;
       this.masterGateOpening = null;
       this.finalSuccess = null;
+      this.hintTile = null;
       this.particles = [];
       this.floatingTexts = [];
       this.metrics = null;
@@ -195,6 +196,7 @@
     }
 
     triggerRuleChange(originPos, validTiles = []) {
+      this.hintTile = null;
       this.ruleWave = {
         r: originPos.r,
         c: originPos.c,
@@ -249,6 +251,11 @@
       }
     }
 
+    triggerHintHighlight(r, c) {
+      this.hintTile = { r, c, life: 3.0, maxLife: 3.0 };
+      this.spawnBurst(r, c, "#38bdf8", 12);
+    }
+
     spawnBurst(r, c, color, count = 14) {
       if (!this.metrics) return;
       const center = this.metrics.cellCenter(r, c);
@@ -291,6 +298,7 @@
       this.successWave = null;
       this.masterGateOpening = null;
       this.finalSuccess = null;
+      this.hintTile = null;
       this.shakeTimer = 0;
     }
 
@@ -313,6 +321,10 @@
       if (this.finalSuccess) {
         this.finalSuccess.life -= dt;
         if (this.finalSuccess.life <= 0) this.finalSuccess = null;
+      }
+      if (this.hintTile) {
+        this.hintTile.life -= dt;
+        if (this.hintTile.life <= 0) this.hintTile = null;
       }
       for (let i = this.dangerWarnings.length - 1; i >= 0; i -= 1) {
         this.dangerWarnings[i].life -= dt;
@@ -1308,6 +1320,25 @@
         ctx.stroke();
         ctx.restore();
       });
+
+      // Render Hint Beacon Highlight
+      if (this.hintTile) {
+        const hPos = metrics.cellTopLeft(this.hintTile.r, this.hintTile.c);
+        const hPulse = 0.6 + 0.4 * Math.sin(timeSec * 8);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.hintTile.life * 2) * hPulse;
+        drawRoundedRect(ctx, hPos.x - 3, hPos.y - 3, cellSize + 6, cellSize, tileRadius + 3);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#fde047";
+        ctx.font = "900 " + Math.max(12, Math.floor(cellSize * 0.25)) + "px sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "top";
+        ctx.fillText("💡", hPos.x + cellSize - 4, hPos.y + 4);
+        ctx.restore();
+      }
 
       // Render Expanding Rule-Change Shockwave
       if (this.ruleWave) {

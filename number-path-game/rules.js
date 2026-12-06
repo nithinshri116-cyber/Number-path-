@@ -924,14 +924,14 @@
     }
   }
 
-  function verifyLevelSolvable(level, maxStates = 120000) {
+  function verifyLevelSolvable(level, maxStates = 120000, options = {}) {
     if (!level || !level.start || !level.goal) {
       return { solvable: false, minMoves: null, path: [] };
     }
 
     const rows = level.rows;
     const cols = level.cols;
-    const start = level.start;
+    const start = options.startPos || level.start;
     const goal = level.goal;
 
     if (
@@ -950,8 +950,15 @@
     (level.numbers || []).forEach((n) => numMap.set(n.r + "," + n.c, n));
 
     const Hazards = NumberPath.Hazards;
-    const initRule = createRuleState(level);
-    const initHazard = Hazards ? Hazards.createHazardState(level) : null;
+    const initRule = options.initialRuleState
+      ? cloneRuleState(options.initialRuleState)
+      : createRuleState(level);
+    const initHazard = options.initialHazardState
+      ? Hazards.cloneHazardState(options.initialHazardState)
+      : Hazards
+      ? Hazards.createHazardState(level)
+      : null;
+    const initMoves = options.initialMoves || 0;
 
     function serializeState(r, c, moves, rState, hState) {
       const brokenKey = hState
@@ -991,13 +998,13 @@
       {
         r: start.r,
         c: start.c,
-        moves: 0,
+        moves: initMoves,
         ruleState: initRule,
         hazardState: initHazard,
         path: [{ r: start.r, c: start.c }]
       }
     ];
-    const visited = new Set([serializeState(start.r, start.c, 0, initRule, initHazard)]);
+    const visited = new Set([serializeState(start.r, start.c, initMoves, initRule, initHazard)]);
     const dirs = [
       [-1, 0],
       [1, 0],
@@ -1216,6 +1223,28 @@
     return { level, repaired: true, verification: finalCheck };
   }
 
+  function getHintNextStep(level, playerPos, currentMoves, ruleState, hazardState) {
+    if (!level || !playerPos) return { ok: false };
+    const result = verifyLevelSolvable(level, 35000, {
+      startPos: { r: playerPos.r, c: playerPos.c },
+      initialMoves: currentMoves || 0,
+      initialRuleState: ruleState,
+      initialHazardState: hazardState
+    });
+    if (result.solvable && result.path && result.path.length > 1) {
+      const next = result.path[1];
+      const numTile = (level.numbers || []).find((n) => n.r === next.r && n.c === next.c);
+      const special = getSpecialTileAt(level, next.r, next.c);
+      const isGoal = level.goal.r === next.r && level.goal.c === next.c;
+      let reason = "Move to highlighted tile (" + next.r + ", " + next.c + ")";
+      if (isGoal) reason = "Head onto EXIT!";
+      else if (special) reason = "Step onto " + (special.label || special.type.toUpperCase()) + " tile!";
+      else if (numTile) reason = "Step onto valid number " + formatTileValue(ruleState.mode, numTile.value) + "!";
+      return { ok: true, cell: next, reason };
+    }
+    return { ok: false, reason: "Try Undo (Z) or Restart (R) if blocked!" };
+  }
+
   // ========================================================================
   // NUMBER MASTER GATE — 3-Stage Final Boss Challenge
   // ========================================================================
@@ -1359,6 +1388,7 @@
     generateValidValueForRule,
     verifyLevelSolvable,
     ensureSolvableLevel,
+    getHintNextStep,
     // Number Master Gate helpers
     createMasterGateState,
     cloneMasterGateState,
