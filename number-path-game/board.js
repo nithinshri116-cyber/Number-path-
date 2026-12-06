@@ -94,6 +94,7 @@
       this.invalidFlashes = [];
       this.newlyValidHighlights = [];
       this.ruleWave = null;
+      this.successWave = null;
       this.particles = [];
       this.floatingTexts = [];
       this.metrics = null;
@@ -202,6 +203,14 @@
       });
     }
 
+    triggerSuccessCelebration(r, c) {
+      this.successWave = { r, c, life: 1.1, maxLife: 1.1 };
+      const colors = ["#34d399", "#fde047", "#38bdf8", "#a78bfa", "#fb7185"];
+      colors.forEach((col) => {
+        this.spawnBurst(r, c, col, 8);
+      });
+    }
+
     spawnBurst(r, c, color, count = 14) {
       if (!this.metrics) return;
       const center = this.metrics.cellCenter(r, c);
@@ -240,6 +249,7 @@
       this.invalidFlashes = [];
       this.newlyValidHighlights = [];
       this.ruleWave = null;
+      this.successWave = null;
       this.shakeTimer = 0;
     }
 
@@ -250,6 +260,10 @@
       if (this.ruleWave) {
         this.ruleWave.life -= dt;
         if (this.ruleWave.life <= 0) this.ruleWave = null;
+      }
+      if (this.successWave) {
+        this.successWave.life -= dt;
+        if (this.successWave.life <= 0) this.successWave = null;
       }
       for (let i = this.newlyValidHighlights.length - 1; i >= 0; i -= 1) {
         this.newlyValidHighlights[i].life -= dt;
@@ -732,6 +746,24 @@
             this._drawInvalidOverlay(ctx, pos, cellSize, tileRadius, center);
           }
 
+          // Tutorial Mode: softly highlight all uncollected tiles valid for current rule
+          if (
+            level.isTutorial &&
+            status === "playing" &&
+            numTile &&
+            !Rules.isCollected(ruleState, r, c) &&
+            Rules.canStepOnNumber(ruleState, numTile).ok
+          ) {
+            const tutPulse = 0.5 + 0.35 * Math.sin(timeSec * 4.5);
+            ctx.save();
+            ctx.globalAlpha = tutPulse;
+            drawRoundedRect(ctx, pos.x + 2, pos.y + 2, cellSize - 4, cellSize - 8, tileRadius - 1);
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+            ctx.restore();
+          }
+
           // Active Selected Tile (Player's current tile)
           if (isSelected) {
             ctx.save();
@@ -834,6 +866,35 @@
         ctx.restore();
       }
 
+      // Render Success Celebration Wave
+      if (this.successWave) {
+        const progress = 1 - this.successWave.life / this.successWave.maxLife;
+        const sCenter = metrics.cellCenter(this.successWave.r, this.successWave.c);
+        const radius = progress * this.logicalSize * 0.95;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.88);
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(sCenter.x, sCenter.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(sCenter.x, sCenter.y, radius * 0.65, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Render Tutorial Arrow Guiding Beginner to Next Valid Tile
+      if (level.isTutorial && status === "playing") {
+        const tutTarget = this._getTutorialNextTarget(level, player, ctxInfo);
+        if (tutTarget) {
+          this._drawTutorialArrow(ctx, metrics, player, tutTarget, timeSec);
+        }
+      }
+
       // Render Invalid Flash Feedback
       this.invalidFlashes.forEach((flash) => {
         const alpha = Math.max(0, flash.life / flash.maxLife);
@@ -901,6 +962,83 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("✕", center.x, center.y - 1);
+      ctx.restore();
+    }
+
+    _getTutorialNextTarget(level, player, ctxInfo) {
+      const path = level.tutorialPath || [];
+      for (let i = 0; i < path.length - 1; i += 1) {
+        if (path[i][0] === player.r && path[i][1] === player.c) {
+          const nr = path[i + 1][0];
+          const nc = path[i + 1][1];
+          if (this._evaluateCellMove(nr, nc, ctxInfo).valid) {
+            return { r: nr, c: nc };
+          }
+        }
+      }
+
+      // Fallback: pick adjacent valid uncollected tile closest to EXIT
+      const dirs = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+      let best = null;
+      let bestDist = Infinity;
+      dirs.forEach(([dr, dc]) => {
+        const nr = player.r + dr;
+        const nc = player.c + dc;
+        if (nr < 0 || nr >= level.rows || nc < 0 || nc >= level.cols) return;
+        if (!this._evaluateCellMove(nr, nc, ctxInfo).valid) return;
+        const isExit = nr === level.goal.r && nc === level.goal.c;
+        const collected = NumberPath.Rules.isCollected(ctxInfo.ruleState, nr, nc);
+        if (collected && !isExit) return;
+        const dist = Math.abs(nr - level.goal.r) + Math.abs(nc - level.goal.c);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = { r: nr, c: nc };
+        }
+      });
+      return best;
+    }
+
+    _drawTutorialArrow(ctx, metrics, player, target, timeSec) {
+      const from = metrics.cellCenter(player.r, player.c);
+      const to = metrics.cellCenter(target.r, target.c);
+      const tPos = metrics.cellTopLeft(target.r, target.c);
+      const { cellSize } = metrics;
+      const tileRadius = Math.max(8, Math.floor(cellSize * 0.18));
+
+      // Gentle golden pulse around recommended next tile
+      const pulse = 0.55 + 0.45 * Math.sin(timeSec * 6);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      drawRoundedRect(ctx, tPos.x - 2, tPos.y - 2, cellSize + 4, cellSize - 2, tileRadius + 2);
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+
+      // Animated bouncing arrow pointing toward target
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const angle = Math.atan2(dy, dx);
+      const bob = Math.sin(timeSec * 7) * (cellSize * 0.06);
+      const midX = (from.x + to.x) / 2 + Math.cos(angle) * bob;
+      const midY = (from.y + to.y) / 2 + Math.sin(angle) * bob;
+
+      ctx.save();
+      ctx.translate(midX, midY);
+      ctx.rotate(angle);
+
+      const size = Math.max(9, cellSize * 0.16);
+      ctx.fillStyle = "#fde047";
+      ctx.strokeStyle = "#090e1a";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(size, 0);
+      ctx.lineTo(-size * 0.65, -size * 0.72);
+      ctx.lineTo(-size * 0.35, 0);
+      ctx.lineTo(-size * 0.65, size * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
   }

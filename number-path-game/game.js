@@ -10,6 +10,10 @@
     constructor() {
       this.levels = NumberPath.LEVELS;
       this.currentLevelIndex = 0;
+      if (this.victoryTimer) {
+        clearTimeout(this.victoryTimer);
+        this.victoryTimer = null;
+      }
       this.status = "playing"; // "playing" | "victory" | "defeat"
 
       this.canvas = document.getElementById("game-canvas");
@@ -20,6 +24,7 @@
       this.ruleState = null;
       this.hazardState = null;
       this.history = [];
+      this.victoryTimer = null;
 
       this.ui = new NumberPath.UI({
         onPrevLevel: () => this.loadLevel(this.currentLevelIndex - 1),
@@ -76,6 +81,10 @@
       this.currentLevelIndex = index;
       const lvl = this.level;
 
+      if (this.victoryTimer) {
+        clearTimeout(this.victoryTimer);
+        this.victoryTimer = null;
+      }
       this.status = "playing";
       this.history = [];
       this.player.reset(lvl.start);
@@ -113,6 +122,10 @@
       this.player.restoreSnapshot(snap.player);
       this.ruleState = snap.ruleState;
       this.hazardState = snap.hazardState;
+      if (this.victoryTimer) {
+        clearTimeout(this.victoryTimer);
+        this.victoryTimer = null;
+      }
       this.status = "playing";
       this.board.newlyValidHighlights = [];
       this.board.ruleWave = null;
@@ -280,20 +293,24 @@
         this.ui.showToast("Laser Gate toggled!", "success");
       }
 
-      // Check Victory
+      // Check Victory — play success animation before presenting Level Completion screen
       if (isGoal) {
         this.status = "victory";
         this.audio.playWin();
-        this.board.spawnBurst(nr, nc, "#34d399", 26);
+        this.board.triggerSuccessCelebration(nr, nc);
         const { stars, score } = this.ui.recordWin(lvl, this.player.moves, this.ruleState);
         this._syncHUD();
-        this.ui.showVictory({
-          stars,
-          score,
-          moves: this.player.moves,
-          par: lvl.par,
-          hasNext: this.currentLevelIndex < this.levels.length - 1
-        });
+        this.victoryTimer = setTimeout(() => {
+          this.victoryTimer = null;
+          this.ui.showVictory({
+            stars,
+            score,
+            moves: this.player.moves,
+            par: lvl.par,
+            hasNext: this.currentLevelIndex < this.levels.length - 1,
+            isTutorial: Boolean(lvl.isTutorial)
+          });
+        }, 520);
         return;
       }
 
@@ -323,6 +340,7 @@
         totalLevels: this.levels.length,
         level: this.level,
         moves: this.player.moves,
+        playerPos: { r: this.player.r, c: this.player.c },
         ruleState: this.ruleState,
         canUndo: this.history.length > 0
       });

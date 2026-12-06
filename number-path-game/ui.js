@@ -268,6 +268,11 @@
         menuToast: document.getElementById("menu-toast"),
         btnResetProgress: document.getElementById("btn-reset-progress"),
 
+        canvasStage: document.querySelector(".canvas-stage"),
+        tutorialCoach: document.getElementById("tutorial-coach"),
+        tutorialStepText: document.getElementById("tutorial-step-text"),
+        tutorialRuleExplain: document.getElementById("tutorial-rule-explain"),
+
         boardRuleBanner: document.getElementById("board-rule-banner"),
         boardRuleStage: document.getElementById("board-rule-stage"),
         boardRuleTitle: document.getElementById("board-rule-title"),
@@ -283,6 +288,7 @@
 
         ruleBadge: document.getElementById("rule-badge"),
         ruleDescription: document.getElementById("rule-description"),
+        ruleExplanation: document.getElementById("rule-explanation"),
         ruleProgress: document.getElementById("rule-progress"),
 
         statScore: document.getElementById("stat-score"),
@@ -297,6 +303,7 @@
 
         overlayVictory: document.getElementById("overlay-victory"),
         victoryStars: document.getElementById("victory-stars"),
+        victoryTitle: document.getElementById("victory-title"),
         victorySubtitle: document.getElementById("victory-subtitle"),
         btnVictoryReplay: document.getElementById("btn-victory-replay"),
         btnVictoryMenu: document.getElementById("btn-victory-menu"),
@@ -509,7 +516,7 @@
       }, 240);
     }
 
-    updateHUD({ levelIndex, totalLevels, level, moves, ruleState, canUndo }) {
+    updateHUD({ levelIndex, totalLevels, level, moves, playerPos, ruleState, canUndo }) {
       const Rules = NumberPath.Rules;
       const activeRule = Rules.getActiveRule(ruleState);
       const meta = Rules.getRuleMeta(activeRule);
@@ -539,6 +546,9 @@
       this.els.ruleBadge.textContent = meta.label;
       this.els.ruleBadge.className = "rule-badge " + meta.badgeClass;
       this.els.ruleDescription.textContent = meta.description;
+      if (this.els.ruleExplanation) {
+        this.els.ruleExplanation.textContent = meta.explanation || "";
+      }
       this.els.ruleProgress.textContent = Rules.getProgressText(ruleState);
 
       this.els.statScore.textContent = String(ruleState.score);
@@ -547,7 +557,49 @@
       this.els.statMoves.textContent = String(moves);
       this.els.statBest.textContent = record ? record.bestScore.toLocaleString() : "—";
 
+      // Tutorial Coach Banner (shown on Level 1 Tutorial)
+      if (this.els.tutorialCoach && this.els.canvasStage) {
+        const isTut = Boolean(level.isTutorial);
+        this.els.tutorialCoach.classList.toggle("hidden", !isTut);
+        this.els.canvasStage.classList.toggle("has-tutorial", isTut);
+        if (isTut) {
+          this.els.tutorialStepText.textContent = this._getTutorialInstruction({
+            level,
+            moves,
+            playerPos,
+            stageInfo,
+            activeRule
+          });
+          this.els.tutorialRuleExplain.textContent = meta.explanation || meta.description;
+        }
+      }
+
       this.els.btnUndo.disabled = !canUndo;
+    }
+
+    _getTutorialInstruction({ level, moves, playerPos, stageInfo, activeRule }) {
+      const distToExit =
+        playerPos && level.goal
+          ? Math.abs(playerPos.r - level.goal.r) + Math.abs(playerPos.c - level.goal.c)
+          : 99;
+
+      if (stageInfo.stageNumber === stageInfo.totalStages && distToExit === 1) {
+        return "Final Step! Follow the golden arrow onto EXIT to complete the Tutorial!";
+      }
+      if (moves === 0) {
+        return "How to Move: Use Arrow Keys / WASD, swipe, or tap the glowing arrow tile (2)!";
+      }
+      if (stageInfo.stageNumber === 1) {
+        return "Great! Step onto one more EVEN number (4) to trigger Checkpoint 1.";
+      }
+      if (stageInfo.stageNumber === 2) {
+        return "Stage 2 (ODD NUMBERS): Follow the golden arrow onto odd tiles (5 → 7)!";
+      }
+      return (
+        "Stage 3 (" +
+        NumberPath.Rules.getRuleMeta(activeRule).label +
+        "): Follow 9 → 12 → 15 toward EXIT!"
+      );
     }
 
     showToast(message, variant = "warning") {
@@ -583,7 +635,8 @@
         this.els.ruleChangeKicker.textContent =
           "⚡ CHECKPOINT · STAGE " + stageNumber + " / " + totalStages;
         this.els.ruleChangeTitle.textContent = meta.label;
-        this.els.ruleChangeDesc.textContent = meta.description;
+        this.els.ruleChangeDesc.textContent =
+          meta.description + (meta.explanation ? " " + meta.explanation : "");
         this.els.overlayRuleChange.classList.remove("hidden");
 
         if (this.ruleChangeTimer) clearTimeout(this.ruleChangeTimer);
@@ -609,10 +662,13 @@
       this.hideRuleChange();
     }
 
-    showVictory({ stars, score, moves, par, hasNext }) {
+    showVictory({ stars, score, moves, par, hasNext, isTutorial }) {
       const filled = "★".repeat(stars);
       const empty = "☆".repeat(3 - stars);
       this.els.victoryStars.textContent = filled + empty;
+      if (this.els.victoryTitle) {
+        this.els.victoryTitle.textContent = isTutorial ? "Tutorial Complete!" : "Path Complete!";
+      }
       this.els.victorySubtitle.textContent =
         "Solved in " + moves + " moves (Par " + par + ") · Score: " + score.toLocaleString() + " pts";
       this.els.btnVictoryNext.textContent = hasNext ? "Next Level →" : "All Levels Clear!";

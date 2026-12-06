@@ -1,5 +1,5 @@
 /* ==========================================================================
-   levels.js — 5 Verified Multi-Stage Changing-Rule Levels
+   levels.js — Level 1 Tutorial + 4 Progressive Multi-Stage Levels
    ========================================================================== */
 (function (global) {
   "use strict";
@@ -13,8 +13,47 @@
   const LEVELS = [
     {
       id: 1,
+      name: "Tutorial Trail",
+      subtitle: "Easy · Even → Odd → Multiples of 3",
+      difficulty: "Easy",
+      isTutorial: true,
+      unlimitedTime: true,
+      rows: 5,
+      cols: 5,
+      par: 8,
+      start: { r: 4, c: 0 },
+      goal: { r: 0, c: 4 },
+      rule: { mode: "EVEN_NUMBERS" },
+      ruleStages: [
+        { atCount: 0, rule: { mode: "EVEN_NUMBERS" } },
+        { atCount: 2, rule: { mode: "ODD_NUMBERS" } },
+        { atCount: 4, rule: { mode: "MULTIPLES_OF_3" } }
+      ],
+      tutorialPath: [
+        [4, 0], [4, 1], [3, 1], [2, 1], [2, 2], [2, 3], [1, 3], [1, 4], [0, 4]
+      ],
+      mistakePenalty: { scorePenalty: 25, movePenalty: 0, maxMistakes: 0 },
+      walls: [],
+      numbers: mapNumbers([
+        [0, 0, 10], [0, 1, 7],  [0, 2, 14], [0, 3, 8],
+        [1, 0, 3],  [1, 1, 16], [1, 2, 11], [1, 3, 12], [1, 4, 15],
+        [2, 0, 8],  [2, 1, 5],  [2, 2, 7],  [2, 3, 9],  [2, 4, 10],
+        [3, 0, 5],  [3, 1, 4],  [3, 2, 6],  [3, 3, 13], [3, 4, 11],
+        [4, 1, 2],  [4, 2, 11], [4, 3, 14], [4, 4, 7]
+      ]),
+      hazards: {
+        spikes: [],
+        crumbles: [],
+        sentinels: [],
+        switches: [],
+        gates: []
+      }
+    },
+    {
+      id: 2,
       name: "Shifting Trail",
       subtitle: "Even → Odd Checkpoint Shift",
+      difficulty: "Normal",
       rows: 5,
       cols: 5,
       par: 8,
@@ -45,43 +84,10 @@
       }
     },
     {
-      id: 2,
-      name: "Triple Shift",
-      subtitle: "Even → Odd → Multiples of 3",
-      rows: 5,
-      cols: 5,
-      par: 8,
-      start: { r: 4, c: 0 },
-      goal: { r: 0, c: 4 },
-      rule: { mode: "EVEN_NUMBERS" },
-      ruleStages: [
-        { atCount: 0, rule: { mode: "EVEN_NUMBERS" } },
-        { atCount: 2, rule: { mode: "ODD_NUMBERS" } },
-        { atCount: 4, rule: { mode: "MULTIPLES_OF_3" } }
-      ],
-      mistakePenalty: { scorePenalty: 50, movePenalty: 0, maxMistakes: 5 },
-      walls: [
-        [0, 2], [3, 3]
-      ],
-      numbers: mapNumbers([
-        [4, 1, 2], [4, 2, 6], [4, 3, 10], [4, 4, 12],
-        [3, 0, 3], [3, 1, 4], [3, 2, 8], [3, 4, 15],
-        [2, 0, 9], [2, 1, 5], [2, 2, 7], [2, 3, 9], [2, 4, 14],
-        [1, 0, 11], [1, 1, 13], [1, 2, 10], [1, 3, 12], [1, 4, 15],
-        [0, 0, 6], [0, 1, 18], [0, 3, 19]
-      ]),
-      hazards: {
-        spikes: [],
-        crumbles: [[2, 2], [1, 3]],
-        sentinels: [],
-        switches: [],
-        gates: []
-      }
-    },
-    {
       id: 3,
       name: "Prime Surge",
       subtitle: "×5 → Prime → Multiples of 3",
+      difficulty: "Medium",
       rows: 6,
       cols: 6,
       par: 10,
@@ -120,6 +126,7 @@
       id: 4,
       name: "Fibonacci Shift",
       subtitle: "Odd → Fibonacci → Ascending",
+      difficulty: "Hard",
       rows: 6,
       cols: 6,
       par: 14,
@@ -159,6 +166,7 @@
       id: 5,
       name: "Master Gauntlet",
       subtitle: "Even → Multiples of 3 → Prime",
+      difficulty: "Expert",
       rows: 7,
       cols: 7,
       par: 12,

@@ -170,13 +170,27 @@
           </div>
         </div>
 
+        <!-- Beginner Tutorial Coach Banner (shown on Tutorial Level 1) -->
+        <div id="tutorial-coach" class="tutorial-coach hidden" role="status" aria-live="polite">
+          <div class="tutorial-coach-top">
+            <span class="tutorial-badge">TUTORIAL · EASY</span>
+            <span class="tutorial-time-pill">⏱ Unlimited Time</span>
+          </div>
+          <p id="tutorial-step-text" class="tutorial-step-text">
+            How to Move: Use Arrow Keys / WASD, swipe, or tap the glowing arrow tile.
+          </p>
+          <p id="tutorial-rule-explain" class="tutorial-rule-explain">
+            Even numbers divide evenly by 2 and end in 0, 2, 4, 6, or 8.
+          </p>
+        </div>
+
         <div class="canvas-frame">
           <canvas id="game-canvas" width="600" height="600"></canvas>
 
           <!-- Transient Feedback Toast -->
           <div id="game-toast" class="game-toast hidden" role="status" aria-live="polite"></div>
 
-          <!-- Victory Overlay -->
+          <!-- Victory / Level Completion Overlay -->
           <div id="overlay-victory" class="stage-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
             <div class="overlay-card victory-card">
               <div id="victory-stars" class="stars-row" aria-label="Star rating">★★★</div>
@@ -227,6 +241,9 @@
           </div>
           <p id="rule-description" class="rule-description">
             Walk only on even numbers (2, 4, 6, 8, 10...) to reach EXIT.
+          </p>
+          <p id="rule-explanation" class="rule-explanation">
+            Even numbers divide evenly by 2 and end in 0, 2, 4, 6, or 8.
           </p>
           <div class="progress-box">
             <span class="progress-label">Rule Target</span>

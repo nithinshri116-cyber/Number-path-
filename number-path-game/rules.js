@@ -149,6 +149,7 @@
           label: "EVEN NUMBERS",
           cue: "Walk only on 2, 4, 6, 8, 10...",
           badgeClass: "mode-sequence",
+          explanation: "Even numbers divide evenly by 2 and end in 0, 2, 4, 6, or 8.",
           description: "Walk only on even numbers (2, 4, 6, 8, 10...) to reach EXIT."
         };
       case "ODD_NUMBERS":
@@ -156,6 +157,7 @@
           label: "ODD NUMBERS",
           cue: "Walk only on 1, 3, 5, 7, 9...",
           badgeClass: "mode-parity",
+          explanation: "Odd numbers are not divisible by 2 and end in 1, 3, 5, 7, or 9.",
           description: "Walk only on odd numbers (1, 3, 5, 7, 9...) to reach EXIT."
         };
       case "MULTIPLES_OF_2":
@@ -163,6 +165,7 @@
           label: "MULTIPLES OF 2",
           cue: "Walk only on 2, 4, 6, 8, 10...",
           badgeClass: "mode-sequence",
+          explanation: "Multiples of 2 are all numbers evenly divisible by 2.",
           description: "Walk only on multiples of 2 to reach EXIT."
         };
       case "MULTIPLES_OF_3":
@@ -170,6 +173,7 @@
           label: "MULTIPLES OF 3",
           cue: "Walk only on 3, 6, 9, 12, 15...",
           badgeClass: "mode-target_sum",
+          explanation: "Multiples of 3 divide evenly by 3 (like 3, 6, 9, 12, 15...).",
           description: "Walk only on multiples of 3 (3, 6, 9, 12...) to reach EXIT."
         };
       case "MULTIPLES_OF_5":
@@ -177,6 +181,7 @@
           label: "MULTIPLES OF 5",
           cue: "Walk only on 5, 10, 15, 20, 25...",
           badgeClass: "mode-target_sum",
+          explanation: "Multiples of 5 always end in 0 or 5.",
           description: "Walk only on multiples of 5 (5, 10, 15, 20...) to reach EXIT."
         };
       case "MULTIPLES":
@@ -184,6 +189,7 @@
           label: "MULTIPLES OF " + divisor,
           cue: "Walk only on " + divisor + ", " + divisor * 2 + ", " + divisor * 3 + "...",
           badgeClass: "mode-target_sum",
+          explanation: "Multiples of " + divisor + " divide evenly by " + divisor + " with no remainder.",
           description:
             "Walk only on multiples of " +
             divisor +
@@ -200,6 +206,7 @@
           label: "PRIME NUMBERS",
           cue: "Walk only on 2, 3, 5, 7, 11, 13...",
           badgeClass: "mode-parity",
+          explanation: "Prime numbers are greater than 1 and divisible only by 1 and themselves.",
           description: "Walk only on prime numbers (2, 3, 5, 7, 11, 13...) to reach EXIT."
         };
       case "FIBONACCI":
@@ -207,6 +214,7 @@
           label: "FIBONACCI NUMBERS",
           cue: "Walk only on 1, 2, 3, 5, 8, 13, 21...",
           badgeClass: "mode-ascending",
+          explanation: "Each Fibonacci number is the sum of the two previous ones (1, 1, 2, 3, 5, 8...).",
           description: "Walk only on Fibonacci numbers (1, 2, 3, 5, 8, 13, 21...) to reach EXIT."
         };
       case "ADDITION":
@@ -214,6 +222,7 @@
           label: "ADD +" + step + " RULE",
           cue: "Each number must equal previous + " + step,
           badgeClass: "mode-sequence",
+          explanation: "Add " + step + " to your previous number to find the next valid tile.",
           description: "Step on numbers increasing by +" + step + " at every numbered tile."
         };
       case "SUBTRACTION":
@@ -221,6 +230,7 @@
           label: "SUBTRACT −" + step + " RULE",
           cue: "Each number must equal previous − " + step,
           badgeClass: "mode-target_sum",
+          explanation: "Subtract " + step + " from your previous number to find the next valid tile.",
           description: "Step on numbers decreasing by −" + step + " at every numbered tile."
         };
       case "MULTIPLICATION":
@@ -228,6 +238,7 @@
           label: "MULTIPLY ×" + factor + " RULE",
           cue: "Each number must equal previous × " + factor,
           badgeClass: "mode-ascending",
+          explanation: "Multiply your previous number by " + factor + " to find the next valid tile.",
           description: "Step on numbers multiplied by ×" + factor + " at every numbered tile."
         };
       case "ASCENDING":
@@ -235,6 +246,7 @@
           label: "ASCENDING ORDER",
           cue: "Each number must be greater than the last",
           badgeClass: "mode-ascending",
+          explanation: "Every new number you step on must be strictly larger than the previous one.",
           description: "Each number you step on must be strictly greater than the previous number."
         };
       default:
@@ -242,6 +254,7 @@
           label: "NUMBER RULE",
           cue: "Follow the active rule to EXIT",
           badgeClass: "mode-sequence",
+          explanation: "Only step on tiles matching the current mathematical rule.",
           description: "Follow the mathematical rule to reach EXIT."
         };
     }
