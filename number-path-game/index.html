@@ -207,15 +207,17 @@
             </div>
           </div>
 
-          <!-- Defeat / Hazard Overlay -->
+          <!-- Defeat / Game Over Overlay -->
           <div id="overlay-defeat" class="stage-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="defeat-title">
             <div class="overlay-card defeat-card">
               <div class="defeat-icon">⚠</div>
-              <h2 id="defeat-title">Path Broken!</h2>
-              <p id="defeat-reason" class="overlay-subtitle">Stepped on an armed spike.</p>
+              <h2 id="defeat-title">GAME OVER</h2>
+              <p id="defeat-reason" class="overlay-subtitle">Out of lives.</p>
+              <p id="defeat-score" class="defeat-score-pill">Final Score: 0 pts</p>
               <div class="overlay-actions">
                 <button id="btn-defeat-undo" class="btn-secondary" type="button">Undo Last Move</button>
-                <button id="btn-defeat-restart" class="btn-primary" type="button">Restart Level</button>
+                <button id="btn-defeat-menu" class="btn-secondary" type="button">Main Menu</button>
+                <button id="btn-defeat-restart" class="btn-primary" type="button">Retry</button>
               </div>
             </div>
           </div>

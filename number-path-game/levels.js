@@ -32,7 +32,7 @@
       tutorialPath: [
         [4, 0], [4, 1], [3, 1], [2, 1], [2, 2], [2, 3], [1, 3], [1, 4], [0, 4]
       ],
-      mistakePenalty: { scorePenalty: 25, movePenalty: 0, maxMistakes: 0 },
+      mistakePenalty: { scorePenalty: 25, movePenalty: 0, lifePenalty: 1, maxMistakes: 0, maxLives: 3 },
       walls: [],
       numbers: mapNumbers([
         [0, 0, 10], [0, 1, 7],  [0, 2, 14], [0, 3, 8],
@@ -66,7 +66,7 @@
         { atCount: 2, rule: { mode: "MULTIPLES_OF_3" } },
         { atCount: 4, rule: { mode: "ODD_NUMBERS" } }
       ],
-      mistakePenalty: { scorePenalty: 50, movePenalty: 0, maxMistakes: 5, maxLives: 3 },
+      mistakePenalty: { scorePenalty: 50, movePenalty: 0, lifePenalty: 1, maxMistakes: 5, maxLives: 3 },
       walls: [],
       numbers: mapNumbers([
         [5, 1, 2],  [5, 2, 7],  [5, 4, 8],  [5, 5, 10],
@@ -180,7 +180,7 @@
           bonusPoints: 250
         }
       ],
-      mistakePenalty: { scorePenalty: 60, movePenalty: 0, maxMistakes: 5, maxLives: 3 },
+      mistakePenalty: { scorePenalty: 60, movePenalty: 0, lifePenalty: 1, maxMistakes: 5, maxLives: 3 },
       walls: [
         [1, 0], [4, 4]
       ],
@@ -235,7 +235,7 @@
         { r: 2, c: 3, type: "checkpoint", symbol: "⚑", label: "CHK 2", order: 2, targetStage: 2, bonusPoints: 75 },
         { r: 4, c: 3, type: "bonus", symbol: "★", label: "+250", bonusPoints: 250 }
       ],
-      mistakePenalty: { scorePenalty: 75, movePenalty: 0, maxMistakes: 5 },
+      mistakePenalty: { scorePenalty: 75, movePenalty: 0, lifePenalty: 1, maxMistakes: 5, maxLives: 3 },
       walls: [
         [1, 0], [5, 4]
       ],
@@ -332,7 +332,7 @@
         { r: 1, c: 2, type: "checkpoint", symbol: "⚑", label: "FIB", order: 4, targetStage: 7, bonusPoints: 120 },
         { r: 4, c: 1, type: "bonus", symbol: "★", label: "+500", bonusPoints: 500 }
       ],
-      mistakePenalty: { scorePenalty: 100, movePenalty: 0, maxMistakes: 6, maxLives: 3 },
+      mistakePenalty: { scorePenalty: 100, movePenalty: 0, lifePenalty: 1, maxMistakes: 6, maxLives: 3 },
       walls: [
         [3, 1], [4, 2], [4, 3], [4, 4], [4, 5], [4, 6], [3, 4], [2, 6], [2, 7]
       ],

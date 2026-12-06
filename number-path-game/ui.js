@@ -313,8 +313,11 @@
         btnVictoryNext: document.getElementById("btn-victory-next"),
 
         overlayDefeat: document.getElementById("overlay-defeat"),
+        defeatTitle: document.getElementById("defeat-title"),
         defeatReason: document.getElementById("defeat-reason"),
+        defeatScore: document.getElementById("defeat-score"),
         btnDefeatUndo: document.getElementById("btn-defeat-undo"),
+        btnDefeatMenu: document.getElementById("btn-defeat-menu"),
         btnDefeatRestart: document.getElementById("btn-defeat-restart"),
 
         overlayMasterGate: document.getElementById("overlay-master-gate"),
@@ -457,6 +460,9 @@
       this.els.btnVictoryNext.addEventListener("click", () => this.callbacks.onNextLevel());
 
       this.els.btnDefeatUndo.addEventListener("click", () => this.callbacks.onUndo());
+      if (this.els.btnDefeatMenu) {
+        this.els.btnDefeatMenu.addEventListener("click", () => this.openMainMenu());
+      }
       this.els.btnDefeatRestart.addEventListener("click", () => this.callbacks.onRestart());
       this.els.btnRuleContinue.addEventListener("click", () => this.hideRuleChange());
       this.els.overlayRuleChange.addEventListener("click", (e) => {
@@ -591,8 +597,11 @@
           : stageInfo.remainingToShift > 0
           ? "Shift in " + stageInfo.remainingToShift + (stageInfo.remainingToShift === 1 ? " tile" : " tiles")
           : "Final Stage";
+        const lifePen = ruleState.penaltyConfig.lifePenalty || 0;
         this.els.boardRulePenalty.textContent =
-          "−" + ruleState.penaltyConfig.scorePenalty + " pts";
+          lifePen > 0
+            ? "−" + ruleState.penaltyConfig.scorePenalty + " pts · −" + lifePen + " ♥"
+            : "−" + ruleState.penaltyConfig.scorePenalty + " pts";
       }
 
       this.els.ruleBadge.textContent = meta.label;
@@ -813,13 +822,23 @@
       this.els.btnVictoryNext.disabled = !hasNext;
       this.els.overlayVictory.classList.remove("hidden");
     }
-      this.els.btnVictoryNext.disabled = !hasNext;
-      this.els.overlayVictory.classList.remove("hidden");
-    }
 
-    showDefeat(reason, canUndo) {
-      this.els.defeatReason.textContent = reason;
-      this.els.btnDefeatUndo.disabled = !canUndo;
+    showDefeat(reasonOrOpts, canUndo = false, finalScore = 0) {
+      const opts =
+        typeof reasonOrOpts === "object" && reasonOrOpts !== null
+          ? reasonOrOpts
+          : { title: "GAME OVER", reason: reasonOrOpts, canUndo, finalScore };
+      if (this.els.defeatTitle) {
+        this.els.defeatTitle.textContent = opts.title || "GAME OVER";
+      }
+      this.els.defeatReason.textContent = opts.reason || "Out of lives.";
+      if (this.els.defeatScore) {
+        const displayScore = opts.finalScore !== undefined ? opts.finalScore : 0;
+        this.els.defeatScore.textContent = "Final Score: " + displayScore.toLocaleString() + " pts";
+      }
+      const allowUndo = Boolean(opts.canUndo && !opts.hideUndo);
+      this.els.btnDefeatUndo.disabled = !allowUndo;
+      this.els.btnDefeatUndo.classList.toggle("hidden", !allowUndo);
       this.els.overlayDefeat.classList.remove("hidden");
     }
 

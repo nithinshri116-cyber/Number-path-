@@ -258,26 +258,41 @@
           this.audio.playInvalid();
 
           const penalty = NumberPath.Rules.applyMistakePenalty(this.ruleState, nr, nc);
-          this.board.spawnFloatingText(nr, nc, "-" + penalty.scorePenalty, "#fb7185");
+          const floatMsg =
+            penalty.lifePenalty > 0
+              ? "-" + penalty.scorePenalty + " · -" + penalty.lifePenalty + "♥"
+              : "-" + penalty.scorePenalty;
+          this.board.spawnFloatingText(nr, nc, floatMsg, "#fb7185");
           this._syncHUD();
 
-          if (penalty.exceeded) {
+          if (penalty.outOfLives || penalty.exceeded) {
             this.status = "defeat";
             this.audio.playHazardHit();
-            this.ui.showDefeat(
-              ruleCheck.reason +
+            const defeatReason = penalty.outOfLives
+              ? ruleCheck.reason + " No lives remaining!"
+              : ruleCheck.reason +
                 " Max mistakes reached (" +
                 penalty.mistakes +
                 "/" +
                 penalty.maxMistakes +
-                ").",
-              this.history.length > 0
-            );
+                ").";
+            this.ui.showDefeat({
+              title: "GAME OVER",
+              reason: defeatReason,
+              finalScore: this.ruleState.score,
+              canUndo: !penalty.outOfLives && this.history.length > 0,
+              hideUndo: penalty.outOfLives
+            });
             return;
           }
 
           this.ui.showToast(
-            ruleCheck.reason + " (-" + penalty.scorePenalty + " pts)",
+            ruleCheck.reason +
+              " (-" +
+              penalty.scorePenalty +
+              " pts" +
+              (penalty.lifePenalty > 0 ? ", -" + penalty.lifePenalty + " ♥" : "") +
+              ")",
             "error"
           );
           return;
@@ -372,7 +387,13 @@
         if (lifeResult.outOfLives) {
           this.status = "defeat";
           this._syncHUD();
-          this.ui.showDefeat("Out of lives! " + hazardOutcome.reason, this.history.length > 0);
+          this.ui.showDefeat({
+            title: "GAME OVER",
+            reason: "Out of lives! " + hazardOutcome.reason,
+            finalScore: this.ruleState.score,
+            canUndo: false,
+            hideUndo: true
+          });
           return;
         }
 
@@ -591,10 +612,13 @@
             this.audio.playHazardHit();
             this.board.triggerErrorShake();
             this._syncHUD();
-            this.ui.showDefeat(
-              "Time's up! The countdown timer expired before reaching EXIT.",
-              false
-            );
+            this.ui.showDefeat({
+              title: "GAME OVER",
+              reason: "Time's up! The countdown timer expired before reaching EXIT.",
+              finalScore: this.ruleState.score,
+              canUndo: false,
+              hideUndo: true
+            });
           }
         }
 

@@ -1857,3 +1857,15 @@ kbd {
 .master-gate-feedback.is-err {
   color: #fda4af;
 }
+
+.defeat-score-pill {
+  display: inline-block;
+  margin: 0 auto 16px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  color: #fde68a;
+  font-size: 0.92rem;
+  font-weight: 800;
+}

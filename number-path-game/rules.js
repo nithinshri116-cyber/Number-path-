@@ -9,6 +9,7 @@
   const DEFAULT_PENALTY_CONFIG = {
     scorePenalty: 50,
     movePenalty: 0,
+    lifePenalty: 1,
     maxMistakes: 5,
     maxLives: 3,
     pointsPerValidNumber: 100,
@@ -758,10 +759,20 @@
     ruleState.mistakes += 1;
     ruleState.score = Math.max(0, ruleState.score - penalty.scorePenalty);
 
+    const lifePen = penalty.lifePenalty !== undefined ? penalty.lifePenalty : 0;
+    const lifeResult =
+      lifePen > 0
+        ? applyLifePenalty(ruleState, lifePen)
+        : { lives: ruleState.lives, maxLives: ruleState.maxLives, outOfLives: false };
+
     const exceeded = penalty.maxMistakes > 0 && ruleState.mistakes >= penalty.maxMistakes;
     return {
       scorePenalty: penalty.scorePenalty,
       movePenalty: penalty.movePenalty,
+      lifePenalty: lifePen,
+      lives: lifeResult.lives,
+      maxLives: lifeResult.maxLives,
+      outOfLives: lifeResult.outOfLives,
       mistakes: ruleState.mistakes,
       maxMistakes: penalty.maxMistakes,
       exceeded
