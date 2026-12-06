@@ -10,6 +10,7 @@
     scorePenalty: 50,
     movePenalty: 0,
     maxMistakes: 5,
+    maxLives: 3,
     pointsPerValidNumber: 100,
     pointsPerSafeTile: 20,
     exitClearBonus: 500
@@ -291,6 +292,8 @@
       lastValue: -Infinity,
       score: 0,
       mistakes: 0,
+      lives: penalty.maxLives,
+      maxLives: penalty.maxLives,
       penaltyConfig: penalty,
       collectedKeys: [],
       scoredKeys: [],
@@ -310,6 +313,8 @@
       lastValue: state.lastValue,
       score: state.score,
       mistakes: state.mistakes,
+      lives: state.lives,
+      maxLives: state.maxLives,
       penaltyConfig: { ...state.penaltyConfig },
       collectedKeys: state.collectedKeys.slice(),
       scoredKeys: state.scoredKeys.slice(),
@@ -476,6 +481,15 @@
       mistakes: ruleState.mistakes,
       maxMistakes: penalty.maxMistakes,
       exceeded
+    };
+  }
+
+  function applyLifePenalty(ruleState, amount = 1) {
+    ruleState.lives = Math.max(0, ruleState.lives - amount);
+    return {
+      lives: ruleState.lives,
+      maxLives: ruleState.maxLives,
+      outOfLives: ruleState.lives <= 0
     };
   }
 
@@ -733,6 +747,12 @@
       level.hazards.spikes = (level.hazards.spikes || []).filter(
         (s) => !pathSet.has(s.r + "," + s.c)
       );
+      level.hazards.redTiles = (level.hazards.redTiles || []).filter(
+        (rt) => !pathSet.has(rt[0] + "," + rt[1])
+      );
+      level.hazards.dangerZones = (level.hazards.dangerZones || []).filter(
+        (dz) => !pathSet.has(dz.r + "," + dz.c)
+      );
       level.hazards.gates = (level.hazards.gates || []).filter(
         (g) => !pathSet.has(g.r + "," + g.c)
       );
@@ -807,6 +827,7 @@
     applyNumberTile,
     applySafeTileScore,
     applyMistakePenalty,
+    applyLifePenalty,
     isGoalUnlocked,
     getProgressText,
     formatTileValue,

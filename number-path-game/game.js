@@ -273,13 +273,38 @@
       );
 
       if (hazardOutcome.hit) {
-        this.status = "defeat";
         this.audio.playHazardHit();
-        this.board.triggerErrorShake();
-        this.board.spawnBurst(nr, nc, "#fb7185", 20);
+        this.board.triggerDangerWarning(nr, nc);
+        this.board.spawnFloatingText(nr, nc, "-1 ♥", "#fb7185");
+
+        const lifeResult = NumberPath.Rules.applyLifePenalty(this.ruleState, 1);
+        if (lifeResult.outOfLives) {
+          this.status = "defeat";
+          this._syncHUD();
+          this.ui.showDefeat("Out of lives! " + hazardOutcome.reason, this.history.length > 0);
+          return;
+        }
+
+        // Reset player to latest safe position while keeping the life penalty
+        const preStepSnap = this.history.pop();
+        const safePos = { ...this.player.lastSafePos };
+        const remainingLives = this.ruleState.lives;
+        this.player.restoreSnapshot(preStepSnap.player);
+        this.ruleState = preStepSnap.ruleState;
+        this.ruleState.lives = remainingLives;
+        this.hazardState = preStepSnap.hazardState;
+        this.player.resetToSafePos(safePos);
         this._syncHUD();
-        this.ui.showDefeat(hazardOutcome.reason, this.history.length > 0);
+        this.ui.showToast(
+          "⚠ " + hazardOutcome.reason + " −1 Life! Reset to safe tile.",
+          "error"
+        );
         return;
+      }
+
+      // Record latest safe position when standing safely
+      if (!NumberPath.Hazards.getCrumbleAt(this.hazardState, nr, nc)) {
+        this.player.markSafePos(nr, nc);
       }
 
       if (hazardOutcome.crumbled) {

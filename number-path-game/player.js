@@ -22,6 +22,7 @@
       this.moveDuration = 0.14;
       this.landSquash = 0;
       this.moves = 0;
+      this.lastSafePos = { r: 0, c: 0 };
       this.facing = { dr: -1, dc: 0 };
       this.trail = [];
       this.bumpOffset = { dr: 0, dc: 0, timer: 0 };
@@ -40,6 +41,7 @@
       this.moveProgress = 1;
       this.landSquash = 0;
       this.moves = 0;
+      this.lastSafePos = { r: startPos.r, c: startPos.c };
       this.facing = { dr: -1, dc: 0 };
       this.trail = [{ r: startPos.r, c: startPos.c }];
       this.bumpOffset = { dr: 0, dc: 0, timer: 0 };
@@ -59,6 +61,20 @@
       this.trail.push({ r, c });
     }
 
+    markSafePos(r, c) {
+      this.lastSafePos = { r, c };
+    }
+
+    resetToSafePos(pos) {
+      const target = pos || this.lastSafePos;
+      this.fromR = this.vr;
+      this.fromC = this.vc;
+      this.r = target.r;
+      this.c = target.c;
+      this.moveProgress = 0;
+      this.bumpOffset = { dr: 0, dc: 0, timer: 0 };
+    }
+
     triggerBump(dr, dc) {
       this.facing = { dr, dc };
       this.bumpOffset = { dr, dc, timer: 0.18 };
@@ -69,6 +85,7 @@
         r: this.r,
         c: this.c,
         moves: this.moves,
+        lastSafePos: { ...this.lastSafePos },
         facing: { ...this.facing },
         trail: this.trail.map((p) => ({ r: p.r, c: p.c }))
       };
@@ -81,6 +98,7 @@
       this.c = snap.c;
       this.moveProgress = 0;
       this.moves = snap.moves;
+      this.lastSafePos = snap.lastSafePos ? { ...snap.lastSafePos } : { r: snap.r, c: snap.c };
       this.facing = { ...snap.facing };
       this.trail = snap.trail.map((p) => ({ r: p.r, c: p.c }));
       this.bumpOffset = { dr: 0, dc: 0, timer: 0 };

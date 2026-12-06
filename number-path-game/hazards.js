@@ -1,5 +1,5 @@
 /* ==========================================================================
-   hazards.js — Turn-Based Hazard State & Resolution
+   hazards.js — Turn-Based Hazards, Red Tiles, Danger Zones & Warnings
    ========================================================================== */
 (function (global) {
   "use strict";
@@ -14,6 +14,21 @@
         c: s.c,
         period: s.period,
         armedOn: s.armedOn
+      })),
+      redTiles: (h.redTiles || []).map((pos) => ({
+        r: pos[0],
+        c: pos[1]
+      })),
+      dangerZones: (h.dangerZones || []).map((dz) => ({
+        r: dz.r,
+        c: dz.c,
+        period: dz.period,
+        warningOn: dz.warningOn,
+        armedOn: dz.armedOn
+      })),
+      safeTiles: (h.safeTiles || []).map((pos) => ({
+        r: pos[0],
+        c: pos[1]
       })),
       crumbles: (h.crumbles || []).map((pos) => ({
         r: pos[0],
@@ -42,6 +57,9 @@
   function cloneHazardState(state) {
     return {
       spikes: state.spikes.map((s) => ({ ...s })),
+      redTiles: state.redTiles.map((rt) => ({ ...rt })),
+      dangerZones: state.dangerZones.map((dz) => ({ ...dz })),
+      safeTiles: state.safeTiles.map((st) => ({ ...st })),
       crumbles: state.crumbles.map((c) => ({ ...c })),
       sentinels: state.sentinels.map((s) => ({
         path: s.path.map((p) => [p[0], p[1]]),
@@ -58,8 +76,31 @@
   }
 
   function turnsUntilSpikeArmed(spike, turn) {
-    const diff = (spike.armedOn - (turn % spike.period) + spike.period) % spike.period;
-    return diff;
+    return (spike.armedOn - (turn % spike.period) + spike.period) % spike.period;
+  }
+
+  function isDangerZoneArmed(dz, turn) {
+    return turn % dz.period === dz.armedOn;
+  }
+
+  function isDangerZoneWarning(dz, turn) {
+    return turn % dz.period === dz.warningOn;
+  }
+
+  function turnsUntilDangerZoneArmed(dz, turn) {
+    return (dz.armedOn - (turn % dz.period) + dz.period) % dz.period;
+  }
+
+  function getRedTileAt(hazardState, r, c) {
+    return hazardState.redTiles.find((rt) => rt.r === r && rt.c === c) || null;
+  }
+
+  function getDangerZoneAt(hazardState, r, c) {
+    return hazardState.dangerZones.find((dz) => dz.r === r && dz.c === c) || null;
+  }
+
+  function getSafeTileAt(hazardState, r, c) {
+    return hazardState.safeTiles.find((st) => st.r === r && st.c === c) || null;
   }
 
   function getCrumbleAt(hazardState, r, c) {
@@ -108,14 +149,60 @@
     };
   }
 
+  /**
+   * Non-mutating check: predicts whether stepping from fromPos -> toPos on nextTurn
+   * will enter a dangerous tile (used for safe-path highlighting & warnings).
+   */
+  function isTileDangerousOnTurn(hazardState, fromPos, toPos, nextTurn) {
+    if (getRedTileAt(hazardState, toPos.r, toPos.c)) {
+      return { dangerous: true, reason: "Dangerous Red Tile" };
+    }
+    const dz = getDangerZoneAt(hazardState, toPos.r, toPos.c);
+    if (dz && isDangerZoneArmed(dz, nextTurn)) {
+      return { dangerous: true, reason: "Temporary Danger Zone" };
+    }
+    const spike = getSpikeAt(hazardState, toPos.r, toPos.c);
+    if (spike && isSpikeArmed(spike, nextTurn)) {
+      return { dangerous: true, reason: "Armed Pulse Spike" };
+    }
+    for (let i = 0; i < hazardState.sentinels.length; i += 1) {
+      const sent = hazardState.sentinels[i];
+      const oldPos = sent.path[sent.index];
+      const nextStep = getNextSentinelStep(sent);
+      const newPos = nextStep.pos;
+      const landed = newPos[0] === toPos.r && newPos[1] === toPos.c;
+      const swapped =
+        fromPos &&
+        newPos[0] === fromPos.r &&
+        newPos[1] === fromPos.c &&
+        oldPos[0] === toPos.r &&
+        oldPos[1] === toPos.c;
+      if (landed || swapped) {
+        return { dangerous: true, reason: "Moving Hazard" };
+      }
+    }
+    return { dangerous: false };
+  }
+
   function advanceTurn(hazardState, fromPos, toPos, nextTurn) {
-    // 1. Check spike hazard on destination at nextTurn
+    // 1. Static Dangerous Red Tile
+    if (getRedTileAt(hazardState, toPos.r, toPos.c)) {
+      return { hit: true, reason: "Entered a Dangerous Red Tile!" };
+    }
+
+    // 2. Temporary Danger Zone on destination at nextTurn
+    const dz = getDangerZoneAt(hazardState, toPos.r, toPos.c);
+    if (dz && isDangerZoneArmed(dz, nextTurn)) {
+      return { hit: true, reason: "Caught in a Temporary Danger Zone!" };
+    }
+
+    // 3. Spike hazard on destination at nextTurn
     const spike = getSpikeAt(hazardState, toPos.r, toPos.c);
     if (spike && isSpikeArmed(spike, nextTurn)) {
       return { hit: true, reason: "Stepped onto an armed Pulse Spike!" };
     }
 
-    // 2. Advance sentinels and test collision (destination or head-on swap)
+    // 4. Advance sentinels and test collision (destination or head-on swap)
     for (let i = 0; i < hazardState.sentinels.length; i += 1) {
       const sent = hazardState.sentinels[i];
       const oldPos = sent.path[sent.index];
@@ -132,11 +219,11 @@
         oldPos[1] === toPos.c;
 
       if (landedOnPlayer || swappedWithPlayer) {
-        return { hit: true, reason: "Intercepted by a Patrol Sentinel!" };
+        return { hit: true, reason: "Hit by a Moving Hazard!" };
       }
     }
 
-    // 3. Collapse crumble tile left behind
+    // 5. Collapse crumble tile left behind
     let crumbled = false;
     const prevCrumble = getCrumbleAt(hazardState, fromPos.r, fromPos.c);
     if (prevCrumble && !prevCrumble.broken) {
@@ -144,7 +231,7 @@
       crumbled = true;
     }
 
-    // 4. Trigger pressure switch if landed on one
+    // 6. Trigger pressure switch if landed on one
     let switchToggled = false;
     const sw = getSwitchAt(hazardState, toPos.r, toPos.c);
     if (sw) {
@@ -164,11 +251,18 @@
     cloneHazardState,
     isSpikeArmed,
     turnsUntilSpikeArmed,
+    isDangerZoneArmed,
+    isDangerZoneWarning,
+    turnsUntilDangerZoneArmed,
+    getRedTileAt,
+    getDangerZoneAt,
+    getSafeTileAt,
     getCrumbleAt,
     getGateAt,
     getSpikeAt,
     getSwitchAt,
     isTileBlocked,
+    isTileDangerousOnTurn,
     getNextSentinelStep,
     advanceTurn
   };

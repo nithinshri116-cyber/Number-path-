@@ -93,6 +93,7 @@
       this.shakeTimer = 0;
       this.invalidFlashes = [];
       this.newlyValidHighlights = [];
+      this.dangerWarnings = [];
       this.ruleWave = null;
       this.successWave = null;
       this.particles = [];
@@ -184,6 +185,13 @@
       this.shakeTimer = 0.28;
     }
 
+    triggerDangerWarning(r, c) {
+      this.dangerWarnings.push({ r, c, life: 0.85, maxLife: 0.85 });
+      this.triggerErrorShake();
+      this.spawnBurst(r, c, "#fb7185", 20);
+      this.spawnBurst(r, c, "#fbbf24", 10);
+    }
+
     triggerRuleChange(originPos, validTiles = []) {
       this.ruleWave = {
         r: originPos.r,
@@ -248,6 +256,7 @@
       this.floatingTexts = [];
       this.invalidFlashes = [];
       this.newlyValidHighlights = [];
+      this.dangerWarnings = [];
       this.ruleWave = null;
       this.successWave = null;
       this.shakeTimer = 0;
@@ -264,6 +273,12 @@
       if (this.successWave) {
         this.successWave.life -= dt;
         if (this.successWave.life <= 0) this.successWave = null;
+      }
+      for (let i = this.dangerWarnings.length - 1; i >= 0; i -= 1) {
+        this.dangerWarnings[i].life -= dt;
+        if (this.dangerWarnings[i].life <= 0) {
+          this.dangerWarnings.splice(i, 1);
+        }
       }
       for (let i = this.newlyValidHighlights.length - 1; i >= 0; i -= 1) {
         this.newlyValidHighlights[i].life -= dt;
@@ -363,6 +378,9 @@
           const center = metrics.cellCenter(r, c);
 
           const isWall = wallSet.has(key);
+          const redTile = Hazards.getRedTileAt(hazardState, r, c);
+          const dangerZone = Hazards.getDangerZoneAt(hazardState, r, c);
+          const safeTile = Hazards.getSafeTileAt(hazardState, r, c);
           const crumble = Hazards.getCrumbleAt(hazardState, r, c);
           const spike = Hazards.getSpikeAt(hazardState, r, c);
           const gate = Hazards.getGateAt(hazardState, r, c);
@@ -434,6 +452,33 @@
                 borderWidth: 1.8
               });
             }
+          } else if (redTile) {
+            // Static Dangerous Red Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#e11d48",
+              bottom: "#9f1239",
+              lip: "#4c0519",
+              border: "#fda4af",
+              borderWidth: 2.2
+            });
+          } else if (dangerZone && Hazards.isDangerZoneArmed(dangerZone, player.moves)) {
+            // Armed Temporary Danger Zone (Red)
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#be123c",
+              bottom: "#881337",
+              lip: "#4c0519",
+              border: "#fda4af",
+              borderWidth: 2.2
+            });
+          } else if (dangerZone && Hazards.isDangerZoneWarning(dangerZone, player.moves)) {
+            // Warning Phase Temporary Danger Zone (Amber Warning)
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#92400e",
+              bottom: "#78350f",
+              lip: "#451a03",
+              border: "#fbbf24",
+              borderWidth: 2.2
+            });
           } else if (numTile) {
             const collected = Rules.isCollected(ruleState, r, c);
             const discoveredInvalid = Rules.isDiscoveredInvalid(ruleState, r, c);
@@ -511,6 +556,15 @@
               border: "#7dd3fc",
               borderWidth: 1.6
             });
+          } else if (safeTile) {
+            // Dedicated Safe Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#0f766e",
+              bottom: "#115e59",
+              lip: "#064e3b",
+              border: "#5eead4",
+              borderWidth: 1.8
+            });
           } else if (isStart) {
             // START Tile
             drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
@@ -550,6 +604,66 @@
               this._drawInvalidOverlay(ctx, pos, cellSize, tileRadius, center);
             }
             continue;
+          }
+
+          // Static Dangerous Red Tile Emblem
+          if (redTile) {
+            ctx.save();
+            ctx.fillStyle = "#ffe4e6";
+            ctx.font = "900 " + Math.floor(cellSize * 0.36) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("☠", center.x, center.y - 1);
+            ctx.restore();
+          }
+
+          // Temporary Danger Zone Indicators (Armed / Warning / Countdown)
+          if (dangerZone) {
+            const dzArmed = Hazards.isDangerZoneArmed(dangerZone, player.moves);
+            const dzWarn = Hazards.isDangerZoneWarning(dangerZone, player.moves);
+            const dzUntil = Hazards.turnsUntilDangerZoneArmed(dangerZone, player.moves);
+            ctx.save();
+            if (dzArmed) {
+              ctx.strokeStyle = "rgba(254, 205, 211, 0.7)";
+              ctx.lineWidth = 2;
+              drawRoundedRect(ctx, pos.x + 5, pos.y + 5, cellSize - 10, cellSize - 14, Math.max(4, tileRadius - 3));
+              ctx.stroke();
+
+              ctx.fillStyle = "#ffe4e6";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.19)) + "px sans-serif";
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText("⚠", pos.x + 6, pos.y + 4);
+            } else if (dzWarn) {
+              const wPulse = 0.6 + 0.4 * Math.sin(timeSec * 10);
+              ctx.globalAlpha = wPulse;
+              ctx.fillStyle = "#fde047";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.22)) + "px sans-serif";
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText("⚠", pos.x + 6, pos.y + 4);
+              ctx.textAlign = "right";
+              ctx.textBaseline = "bottom";
+              ctx.fillText("1", pos.x + cellSize - 6, pos.y + cellSize - 7);
+            } else {
+              ctx.fillStyle = "rgba(251, 191, 36, 0.72)";
+              ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.17)) + "px sans-serif";
+              ctx.textAlign = "right";
+              ctx.textBaseline = "bottom";
+              ctx.fillText(String(dzUntil), pos.x + cellSize - 6, pos.y + cellSize - 7);
+            }
+            ctx.restore();
+          }
+
+          // Safe Tile Shield Emblem
+          if (safeTile) {
+            ctx.save();
+            ctx.fillStyle = "#ccfbf1";
+            ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.2)) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("SAFE", center.x, center.y - 2);
+            ctx.restore();
           }
 
           // Crumble glass cracks
@@ -725,13 +839,35 @@
             status === "playing";
 
           if (isReachableNeighbor) {
+            const dangerNext = Hazards.isTileDangerousOnTurn(
+              hazardState,
+              { r: player.r, c: player.c },
+              { r, c },
+              player.moves + 1
+            );
+            const ruleOk = !numTile || Rules.canStepOnNumber(ruleState, numTile).ok;
+
             ctx.save();
             drawRoundedRect(ctx, pos.x + 1, pos.y + 1, cellSize - 2, cellSize - 6, tileRadius);
-            ctx.strokeStyle = isHovered ? "#67e8f9" : "rgba(56, 189, 248, 0.55)";
-            ctx.lineWidth = isHovered ? 2.8 : 1.6;
-            ctx.stroke();
+            if (level.safePathHighlight && dangerNext.dangerous) {
+              // Warning border on dangerous adjacent tile
+              ctx.strokeStyle = isHovered ? "#fb7185" : "rgba(251, 113, 133, 0.85)";
+              ctx.lineWidth = isHovered ? 2.8 : 2.1;
+              ctx.setLineDash([5, 3]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            } else if (level.safePathHighlight && ruleOk && !dangerNext.dangerous) {
+              // Safe-Path Highlighting
+              ctx.strokeStyle = isHovered ? "#6ee7b7" : "rgba(52, 211, 153, 0.88)";
+              ctx.lineWidth = isHovered ? 3 : 2.3;
+              ctx.stroke();
+            } else {
+              ctx.strokeStyle = isHovered ? "#67e8f9" : "rgba(56, 189, 248, 0.55)";
+              ctx.lineWidth = isHovered ? 2.8 : 1.6;
+              ctx.stroke();
+            }
 
-            if (!numTile && !isExit && !sw && !isStart && !sentinelPosSet.has(key)) {
+            if (!numTile && !isExit && !sw && !isStart && !safeTile && !redTile && !sentinelPosSet.has(key)) {
               ctx.fillStyle = isHovered ? "#67e8f9" : "rgba(103, 232, 249, 0.45)";
               ctx.beginPath();
               ctx.arc(center.x, center.y - 2, isHovered ? 5 : 3.2, 0, Math.PI * 2);
@@ -739,7 +875,14 @@
             }
 
             if (isHovered) {
-              drawCornerReticle(ctx, pos.x + 3, pos.y + 3, cellSize - 6, "#f8fafc", 2.2);
+              drawCornerReticle(
+                ctx,
+                pos.x + 3,
+                pos.y + 3,
+                cellSize - 6,
+                dangerNext.dangerous ? "#fb7185" : "#f8fafc",
+                2.2
+              );
             }
             ctx.restore();
           } else if (isHovered && isInvalidNeighbor) {
@@ -806,6 +949,26 @@
         ctx.beginPath();
         ctx.arc(arrowX, arrowY, 3.5, 0, Math.PI * 2);
         ctx.fill();
+
+        // Warning indicator on sentinel's next destination tile
+        const nextTopLeft = metrics.cellTopLeft(nextStep.pos[0], nextStep.pos[1]);
+        const warnPulse = 0.45 + 0.35 * Math.sin(timeSec * 8);
+        ctx.save();
+        ctx.globalAlpha = warnPulse;
+        drawRoundedRect(
+          ctx,
+          nextTopLeft.x + 3,
+          nextTopLeft.y + 3,
+          cellSize - 6,
+          cellSize - 10,
+          Math.max(5, tileRadius - 2)
+        );
+        ctx.strokeStyle = "#fb923c";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
 
         const sR = cellSize * 0.27;
         ctx.translate(curCenter.x, curCenter.y - 1);
@@ -894,6 +1057,28 @@
           this._drawTutorialArrow(ctx, metrics, player, tutTarget, timeSec);
         }
       }
+
+      // Render Hazard Warning Alert Animation (life penalty feedback)
+      this.dangerWarnings.forEach((warn) => {
+        const progress = 1 - warn.life / warn.maxLife;
+        const wCenter = metrics.cellCenter(warn.r, warn.c);
+        const wPos = metrics.cellTopLeft(warn.r, warn.c);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - progress);
+        drawRoundedRect(ctx, wPos.x - 2, wPos.y - 2, cellSize + 4, cellSize, tileRadius + 2);
+        ctx.fillStyle = "rgba(225, 29, 72, 0.42)";
+        ctx.fill();
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(wCenter.x, wCenter.y, (0.35 + progress * 0.75) * cellSize, 0, Math.PI * 2);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      });
 
       // Render Invalid Flash Feedback
       this.invalidFlashes.forEach((flash) => {

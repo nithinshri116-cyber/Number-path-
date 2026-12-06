@@ -292,6 +292,7 @@
         ruleProgress: document.getElementById("rule-progress"),
 
         statScore: document.getElementById("stat-score"),
+        statLives: document.getElementById("stat-lives"),
         statMistakes: document.getElementById("stat-mistakes"),
         statMoves: document.getElementById("stat-moves"),
         statBest: document.getElementById("stat-best"),
@@ -552,6 +553,10 @@
       this.els.ruleProgress.textContent = Rules.getProgressText(ruleState);
 
       this.els.statScore.textContent = String(ruleState.score);
+      if (this.els.statLives) {
+        const hearts = "♥".repeat(ruleState.lives) + "♡".repeat(Math.max(0, ruleState.maxLives - ruleState.lives));
+        this.els.statLives.textContent = hearts;
+      }
       this.els.statMistakes.textContent =
         maxMistakes > 0 ? ruleState.mistakes + " / " + maxMistakes : String(ruleState.mistakes);
       this.els.statMoves.textContent = String(moves);

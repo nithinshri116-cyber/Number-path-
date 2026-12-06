@@ -51,34 +51,49 @@
     },
     {
       id: 2,
-      name: "Shifting Trail",
-      subtitle: "Even → Odd Checkpoint Shift",
-      difficulty: "Normal",
-      rows: 5,
-      cols: 5,
-      par: 8,
-      start: { r: 4, c: 0 },
-      goal: { r: 0, c: 4 },
+      name: "Hazard Shift",
+      subtitle: "Even → ×3 → Odd · Hazards",
+      difficulty: "Easy–Medium",
+      safePathHighlight: true,
+      rows: 6,
+      cols: 6,
+      par: 12,
+      start: { r: 5, c: 0 },
+      goal: { r: 0, c: 5 },
       rule: { mode: "EVEN_NUMBERS" },
       ruleStages: [
         { atCount: 0, rule: { mode: "EVEN_NUMBERS" } },
-        { atCount: 3, rule: { mode: "ODD_NUMBERS" } }
+        { atCount: 2, rule: { mode: "MULTIPLES_OF_3" } },
+        { atCount: 4, rule: { mode: "ODD_NUMBERS" } }
       ],
-      mistakePenalty: { scorePenalty: 50, movePenalty: 0, maxMistakes: 5 },
-      walls: [
-        [1, 1], [3, 3]
-      ],
+      mistakePenalty: { scorePenalty: 50, movePenalty: 0, maxMistakes: 5, maxLives: 3 },
+      walls: [],
       numbers: mapNumbers([
-        [4, 1, 2], [4, 2, 7], [4, 3, 4], [4, 4, 9],
-        [3, 0, 5], [3, 1, 4], [3, 2, 6], [3, 4, 11],
-        [2, 0, 8], [2, 1, 3], [2, 2, 5], [2, 3, 7], [2, 4, 12],
-        [1, 0, 10], [1, 2, 14], [1, 3, 9], [1, 4, 11],
-        [0, 0, 6], [0, 1, 13], [0, 2, 8], [0, 3, 16]
+        [5, 1, 2],  [5, 2, 7],  [5, 4, 8],  [5, 5, 10],
+        [4, 1, 4],  [4, 2, 6],  [4, 3, 12], [4, 5, 14],
+        [3, 1, 6],  [3, 2, 9],  [3, 3, 15], [3, 4, 11], [3, 5, 13],
+        [2, 0, 12], [2, 1, 8],  [2, 2, 5],  [2, 4, 9],  [2, 5, 17],
+        [1, 0, 14], [1, 2, 18], [1, 3, 7],  [1, 4, 15],
+        [0, 0, 16], [0, 1, 21], [0, 2, 13], [0, 4, 11]
       ]),
       hazards: {
         spikes: [],
-        crumbles: [[2, 2]],
-        sentinels: [],
+        redTiles: [
+          [4, 0], [1, 1], [4, 4], [1, 5]
+        ],
+        dangerZones: [
+          { r: 3, c: 2, period: 3, warningOn: 0, armedOn: 1 },
+          { r: 1, c: 3, period: 3, warningOn: 1, armedOn: 2 },
+          { r: 2, c: 4, period: 3, warningOn: 0, armedOn: 1 }
+        ],
+        safeTiles: [
+          [3, 0], [2, 3], [0, 3], [5, 3]
+        ],
+        crumbles: [],
+        sentinels: [
+          { path: [[2, 0], [2, 1], [2, 2], [2, 1]], index: 0, dir: 1 },
+          { path: [[4, 2], [4, 3], [3, 3], [4, 3]], index: 0, dir: 1 }
+        ],
         switches: [],
         gates: []
       }
