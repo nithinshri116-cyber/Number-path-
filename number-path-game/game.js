@@ -346,8 +346,12 @@
           const combo = this.ruleState.collectedKeys.length - 1;
           this.audio.playCollect(combo);
           this.board.spawnBurst(nr, nc, "#34d399", 14);
-          if (outcome.pointsAwarded > 0) {
-            this.board.spawnFloatingText(nr, nc, "+" + outcome.pointsAwarded, "#34d399");
+          if (outcome.pointsAwarded > 0 || outcome.checkpointBonus > 0) {
+            const floatPts =
+              outcome.checkpointBonus > 0
+                ? "+" + outcome.pointsAwarded + " · ⚑ +" + outcome.checkpointBonus
+                : "+" + outcome.pointsAwarded;
+            this.board.spawnFloatingText(nr, nc, floatPts, outcome.checkpointBonus > 0 ? "#fde047" : "#34d399");
           }
           if (outcome.ruleChanged) {
             ruleChangeInfo = { ...outcome, fromCheckpointCount: true };
@@ -527,7 +531,11 @@
       this.ui.hideMasterGate();
       this.audio.playMasterGateOpen();
       this.board.triggerMasterGateOpening(goal.r, goal.c);
-      const { stars, score } = this.ui.recordWin(this.level, this.player.moves, this.ruleState);
+      const { stars, score, breakdown } = this.ui.recordWin(
+        this.level,
+        this.player.moves,
+        this.ruleState
+      );
       this._syncHUD();
 
       this.victoryTimer = setTimeout(() => {
@@ -538,6 +546,7 @@
           this.ui.showVictory({
             stars,
             score,
+            breakdown,
             moves: this.player.moves,
             par: this.level.par,
             hasNext: this.currentLevelIndex < this.levels.length - 1,
@@ -559,13 +568,14 @@
       this.status = "victory";
       this.audio.playWin();
       this.board.triggerSuccessCelebration(nr, nc);
-      const { stars, score } = this.ui.recordWin(lvl, this.player.moves, this.ruleState);
+      const { stars, score, breakdown } = this.ui.recordWin(lvl, this.player.moves, this.ruleState);
       this._syncHUD();
       this.victoryTimer = setTimeout(() => {
         this.victoryTimer = null;
         this.ui.showVictory({
           stars,
           score,
+          breakdown,
           moves: this.player.moves,
           par: lvl.par,
           hasNext: this.currentLevelIndex < this.levels.length - 1,

@@ -14,6 +14,9 @@
     maxLives: 3,
     pointsPerValidNumber: 100,
     pointsPerSafeTile: 20,
+    checkpointBonus: 75,
+    noMistakesBonus: 300,
+    lifeBonusPerLife: 100,
     exitClearBonus: 500
   };
 
@@ -383,6 +386,7 @@
       scoredKeys: [],
       activatedOpKeys: [],
       checkpointOrder: 0,
+      checkpointsCompleted: 0,
       discoveredInvalidKeys: []
     };
     return state;
@@ -412,6 +416,7 @@
       scoredKeys: state.scoredKeys.slice(),
       activatedOpKeys: state.activatedOpKeys.slice(),
       checkpointOrder: state.checkpointOrder || 0,
+      checkpointsCompleted: state.checkpointsCompleted || 0,
       discoveredInvalidKeys: state.discoveredInvalidKeys.slice()
     };
   }
@@ -544,6 +549,7 @@
     } else if (type === "checkpoint") {
       pointsAwarded = specialTile.bonusPoints !== undefined ? specialTile.bonusPoints : 50;
       ruleState.score += pointsAwarded;
+      ruleState.checkpointsCompleted = (ruleState.checkpointsCompleted || 0) + 1;
       isCheckpoint = true;
       effectText = specialTile.order !== undefined
         ? "⚑ CHECKPOINT " + specialTile.order + "!"
@@ -719,10 +725,14 @@
       }
     }
 
+    let checkpointBonus = 0;
     if (nextIdx !== ruleState.stageIndex) {
       previousRule = { ...getActiveRule(ruleState) };
       ruleState.stageIndex = nextIdx;
       ruleState.challengeIndex = 0;
+      ruleState.checkpointsCompleted = (ruleState.checkpointsCompleted || 0) + 1;
+      checkpointBonus = ruleState.penaltyConfig.checkpointBonus || 75;
+      ruleState.score += checkpointBonus;
       newRule = { ...getActiveRule(ruleState) };
       _syncActiveRuleProps(ruleState, newRule);
       ruleState.discoveredInvalidKeys = [];
@@ -732,6 +742,7 @@
     return {
       newlyCollected: true,
       pointsAwarded,
+      checkpointBonus,
       ruleChanged,
       previousRule,
       newRule,
@@ -786,6 +797,24 @@
       maxLives: ruleState.maxLives,
       outOfLives: ruleState.lives <= 0
     };
+  }
+
+  function getCheckpointProgress(ruleState, level) {
+    if (!ruleState) return { completed: 0, total: 0 };
+    const specialCps =
+      level && Array.isArray(level.specialTiles)
+        ? level.specialTiles.filter((st) => st.type === "checkpoint")
+        : [];
+    if (specialCps.length > 0) {
+      const completed = specialCps.filter((st) =>
+        isSpecialTileUsed(ruleState, st.r, st.c)
+      ).length;
+      return { completed, total: specialCps.length };
+    }
+    const totalStages = ruleState.stages ? ruleState.stages.length : 1;
+    const totalCount = Math.max(0, totalStages - 1);
+    const completedCount = Math.min(totalCount, ruleState.checkpointsCompleted || 0);
+    return { completed: completedCount, total: totalCount };
   }
 
   function isGoalUnlocked() {
@@ -1323,6 +1352,7 @@
     applySafeTileScore,
     applyMistakePenalty,
     applyLifePenalty,
+    getCheckpointProgress,
     isGoalUnlocked,
     getProgressText,
     formatTileValue,

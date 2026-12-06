@@ -297,6 +297,7 @@
         statMistakes: document.getElementById("stat-mistakes"),
         statMoves: document.getElementById("stat-moves"),
         statTime: document.getElementById("stat-time"),
+        statCheckpoints: document.getElementById("stat-checkpoints"),
         statBest: document.getElementById("stat-best"),
 
         btnUndo: document.getElementById("btn-undo"),
@@ -308,6 +309,7 @@
         victoryStars: document.getElementById("victory-stars"),
         victoryTitle: document.getElementById("victory-title"),
         victorySubtitle: document.getElementById("victory-subtitle"),
+        victoryBreakdown: document.getElementById("victory-breakdown"),
         btnVictoryReplay: document.getElementById("btn-victory-replay"),
         btnVictoryMenu: document.getElementById("btn-victory-menu"),
         btnVictoryNext: document.getElementById("btn-victory-next"),
@@ -365,24 +367,43 @@
       return 1;
     }
 
-    calculateScore(moves, par, stars, ruleState) {
+    getScoreBreakdown(moves, par, stars, ruleState) {
       const pathScore = ruleState ? ruleState.score : 0;
-      const clearBonus = ruleState ? ruleState.penaltyConfig.exitClearBonus : 500;
-      const efficiency = Math.max(0, (par + 4 - moves) * 50);
-      return pathScore + clearBonus + efficiency + stars * 200;
+      const cfg = ruleState ? ruleState.penaltyConfig : NumberPath.Rules.DEFAULT_PENALTY_CONFIG;
+      const clearBonus = cfg.exitClearBonus || 500;
+      const noMistakeBonus = ruleState && ruleState.mistakes === 0 ? cfg.noMistakesBonus || 300 : 0;
+      const livesCount = ruleState ? ruleState.lives : 0;
+      const perLife = cfg.lifeBonusPerLife || 100;
+      const livesBonus = livesCount * perLife;
+      const efficiency = Math.max(0, (par + 4 - moves) * 50) + stars * 200;
+      const total = pathScore + clearBonus + noMistakeBonus + livesBonus + efficiency;
+      return {
+        pathScore,
+        clearBonus,
+        noMistakeBonus,
+        livesCount,
+        livesBonus,
+        efficiency,
+        total
+      };
+    }
+
+    calculateScore(moves, par, stars, ruleState) {
+      return this.getScoreBreakdown(moves, par, stars, ruleState).total;
     }
 
     recordWin(level, moves, ruleState) {
       const mistakes = ruleState ? ruleState.mistakes : 0;
       const stars = this.calculateStars(moves, level.par, mistakes);
-      const score = this.calculateScore(moves, level.par, stars, ruleState);
+      const breakdown = this.getScoreBreakdown(moves, level.par, stars, ruleState);
+      const score = breakdown.total;
       const prev = this.progress[level.id];
       const bestMoves = prev ? Math.min(prev.bestMoves, moves) : moves;
       const bestScore = prev ? Math.max(prev.bestScore || 0, score) : score;
       const bestStars = prev ? Math.max(prev.stars, stars) : stars;
       this.progress[level.id] = { bestMoves, bestScore, stars: bestStars, completed: true };
       this._saveProgress();
-      return { stars, score };
+      return { stars, score, breakdown };
     }
 
     getLevelRecord(levelId) {
@@ -620,6 +641,10 @@
       this.els.statMistakes.textContent =
         maxMistakes > 0 ? ruleState.mistakes + " / " + maxMistakes : String(ruleState.mistakes);
       this.els.statMoves.textContent = String(moves);
+      if (this.els.statCheckpoints && Rules.getCheckpointProgress) {
+        const cpProg = Rules.getCheckpointProgress(ruleState, level);
+        this.els.statCheckpoints.textContent = cpProg.completed + " / " + cpProg.total;
+      }
       this.els.statBest.textContent = record ? record.bestScore.toLocaleString() : "—";
 
       // Tutorial Coach Banner (shown on Level 1 Tutorial)
@@ -802,7 +827,7 @@
       }
     }
 
-    showVictory({ stars, score, moves, par, hasNext, isTutorial, customTitle, customSubtitle }) {
+    showVictory({ stars, score, moves, par, hasNext, isTutorial, customTitle, customSubtitle, breakdown }) {
       const filled = "★".repeat(stars);
       const empty = "☆".repeat(3 - stars);
       this.els.victoryStars.textContent = filled + empty;
@@ -818,6 +843,14 @@
       this.els.victorySubtitle.textContent = customSubtitle
         ? customSubtitle
         : "Solved in " + moves + " moves (Par " + par + ") · Score: " + score.toLocaleString() + " pts";
+      if (this.els.victoryBreakdown && breakdown) {
+        this.els.victoryBreakdown.innerHTML =
+          '<div class="breakdown-row"><span>Tiles &amp; Checkpoints</span><strong>+' + breakdown.pathScore.toLocaleString() + " pts</strong></div>" +
+          '<div class="breakdown-row"><span>Level Clear Bonus</span><strong>+' + breakdown.clearBonus.toLocaleString() + " pts</strong></div>" +
+          '<div class="breakdown-row"><span>No-Mistakes Bonus</span><strong>+' + breakdown.noMistakeBonus.toLocaleString() + " pts</strong></div>" +
+          '<div class="breakdown-row"><span>Remaining Lives (' + breakdown.livesCount + ' ♥)</span><strong>+' + breakdown.livesBonus.toLocaleString() + " pts</strong></div>" +
+          '<div class="breakdown-row"><span>Speed &amp; Star Rating</span><strong>+' + breakdown.efficiency.toLocaleString() + " pts</strong></div>";
+      }
       this.els.btnVictoryNext.textContent = hasNext ? "Next Level →" : "All Levels Clear!";
       this.els.btnVictoryNext.disabled = !hasNext;
       this.els.overlayVictory.classList.remove("hidden");

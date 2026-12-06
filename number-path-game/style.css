@@ -1869,3 +1869,31 @@ kbd {
   font-size: 0.92rem;
   font-weight: 800;
 }
+
+.stat-item-wide {
+  grid-column: span 2;
+}
+
+.victory-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0 auto 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(9, 14, 26, 0.72);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #cbd5e1;
+}
+
+.breakdown-row strong {
+  color: #6ee7b7;
+}
