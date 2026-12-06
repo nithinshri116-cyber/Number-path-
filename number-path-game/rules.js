@@ -247,14 +247,34 @@
     }
   }
 
+  function normalizeStages(level) {
+    if (Array.isArray(level.ruleStages) && level.ruleStages.length > 0) {
+      return level.ruleStages.map((s) => ({
+        atCount: s.atCount || 0,
+        rule: { ...s.rule }
+      }));
+    }
+    return [{ atCount: 0, rule: { ...(level.rule || { mode: "EVEN_NUMBERS" }) } }];
+  }
+
+  function _syncActiveRuleProps(state, rule) {
+    state.mode = rule.mode;
+    state.divisor = rule.divisor || 3;
+    state.step = rule.step || 2;
+    state.factor = rule.factor || 2;
+  }
+
   function createRuleState(level) {
-    const rule = level.rule || {};
+    const stages = normalizeStages(level);
+    const firstRule = stages[0].rule;
     const penalty = getPenaltyConfig(level);
-    return {
-      mode: rule.mode,
-      divisor: rule.divisor || 3,
-      step: rule.step || 2,
-      factor: rule.factor || 2,
+    const state = {
+      stages,
+      stageIndex: 0,
+      mode: firstRule.mode,
+      divisor: firstRule.divisor || 3,
+      step: firstRule.step || 2,
+      factor: firstRule.factor || 2,
       lastValue: -Infinity,
       score: 0,
       mistakes: 0,
@@ -263,10 +283,13 @@
       scoredKeys: [],
       discoveredInvalidKeys: []
     };
+    return state;
   }
 
   function cloneRuleState(state) {
     return {
+      stages: state.stages.map((s) => ({ atCount: s.atCount, rule: { ...s.rule } })),
+      stageIndex: state.stageIndex,
       mode: state.mode,
       divisor: state.divisor,
       step: state.step,
@@ -279,6 +302,31 @@
       scoredKeys: state.scoredKeys.slice(),
       discoveredInvalidKeys: state.discoveredInvalidKeys.slice()
     };
+  }
+
+  function getActiveRule(ruleState) {
+    return ruleState.stages[ruleState.stageIndex].rule;
+  }
+
+  function getStageInfo(ruleState) {
+    const totalStages = ruleState.stages.length;
+    const stageIndex = ruleState.stageIndex;
+    const nextStage = stageIndex + 1 < totalStages ? ruleState.stages[stageIndex + 1] : null;
+    const collectedCount = ruleState.collectedKeys.length;
+    return {
+      stageIndex,
+      stageNumber: stageIndex + 1,
+      totalStages,
+      nextAtCount: nextStage ? nextStage.atCount : null,
+      remainingToShift: nextStage ? Math.max(0, nextStage.atCount - collectedCount) : 0
+    };
+  }
+
+  function getNewlyValidTiles(ruleState, level) {
+    if (!level || !level.numbers) return [];
+    return level.numbers
+      .filter((n) => !isCollected(ruleState, n.r, n.c) && canStepOnNumber(ruleState, n).ok)
+      .map((n) => ({ r: n.r, c: n.c, value: n.value }));
   }
 
   function tileKey(r, c) {
@@ -338,21 +386,16 @@
   }
 
   function applyNumberTile(ruleState, numberTile) {
-    if (!numberTile) return { newlyCollected: false, pointsAwarded: 0 };
+    if (!numberTile) {
+      return { newlyCollected: false, pointsAwarded: 0, ruleChanged: false };
+    }
     const key = tileKey(numberTile.r, numberTile.c);
     if (ruleState.collectedKeys.indexOf(key) !== -1) {
-      return { newlyCollected: false, pointsAwarded: 0 };
+      return { newlyCollected: false, pointsAwarded: 0, ruleChanged: false };
     }
 
     ruleState.collectedKeys.push(key);
-    if (
-      ruleState.mode === "ASCENDING" ||
-      ruleState.mode === "ADDITION" ||
-      ruleState.mode === "SUBTRACTION" ||
-      ruleState.mode === "MULTIPLICATION"
-    ) {
-      ruleState.lastValue = numberTile.value;
-    }
+    ruleState.lastValue = numberTile.value;
 
     let pointsAwarded = 0;
     if (ruleState.scoredKeys.indexOf(key) === -1) {
@@ -361,7 +404,37 @@
       ruleState.score += pointsAwarded;
     }
 
-    return { newlyCollected: true, pointsAwarded };
+    // Check predefined checkpoint stage transitions
+    let ruleChanged = false;
+    let previousRule = null;
+    let newRule = null;
+    const collectedCount = ruleState.collectedKeys.length;
+    let nextIdx = ruleState.stageIndex;
+    for (let i = ruleState.stageIndex + 1; i < ruleState.stages.length; i += 1) {
+      if (collectedCount >= ruleState.stages[i].atCount) {
+        nextIdx = i;
+      }
+    }
+
+    if (nextIdx !== ruleState.stageIndex) {
+      previousRule = { ...getActiveRule(ruleState) };
+      ruleState.stageIndex = nextIdx;
+      newRule = { ...getActiveRule(ruleState) };
+      _syncActiveRuleProps(ruleState, newRule);
+      // Clear previous stage's invalid markings since validity changed
+      ruleState.discoveredInvalidKeys = [];
+      ruleChanged = true;
+    }
+
+    return {
+      newlyCollected: true,
+      pointsAwarded,
+      ruleChanged,
+      previousRule,
+      newRule,
+      stageNumber: ruleState.stageIndex + 1,
+      totalStages: ruleState.stages.length
+    };
   }
 
   function applySafeTileScore(ruleState, r, c) {
@@ -459,6 +532,9 @@
     // Rule engine helpers
     getPenaltyConfig,
     getRuleMeta,
+    getActiveRule,
+    getStageInfo,
+    getNewlyValidTiles,
     createRuleState,
     cloneRuleState,
     isCollected,

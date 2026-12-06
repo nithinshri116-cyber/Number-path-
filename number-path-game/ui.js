@@ -268,9 +268,18 @@
         menuToast: document.getElementById("menu-toast"),
         btnResetProgress: document.getElementById("btn-reset-progress"),
 
+        boardRuleBanner: document.getElementById("board-rule-banner"),
+        boardRuleStage: document.getElementById("board-rule-stage"),
         boardRuleTitle: document.getElementById("board-rule-title"),
         boardRuleCue: document.getElementById("board-rule-cue"),
+        boardRuleNext: document.getElementById("board-rule-next"),
         boardRulePenalty: document.getElementById("board-rule-penalty"),
+
+        overlayRuleChange: document.getElementById("overlay-rule-change"),
+        ruleChangeKicker: document.getElementById("rule-change-kicker"),
+        ruleChangeTitle: document.getElementById("rule-change-title"),
+        ruleChangeDesc: document.getElementById("rule-change-desc"),
+        btnRuleContinue: document.getElementById("btn-rule-continue"),
 
         ruleBadge: document.getElementById("rule-badge"),
         ruleDescription: document.getElementById("rule-description"),
@@ -409,6 +418,10 @@
 
       this.els.btnDefeatUndo.addEventListener("click", () => this.callbacks.onUndo());
       this.els.btnDefeatRestart.addEventListener("click", () => this.callbacks.onRestart());
+      this.els.btnRuleContinue.addEventListener("click", () => this.hideRuleChange());
+      this.els.overlayRuleChange.addEventListener("click", (e) => {
+        if (e.target === this.els.overlayRuleChange) this.hideRuleChange();
+      });
 
       this.els.btnLevels.addEventListener("click", () => this.openMainMenu());
       this.els.btnResetProgress.addEventListener("click", () => {
@@ -498,7 +511,9 @@
 
     updateHUD({ levelIndex, totalLevels, level, moves, ruleState, canUndo }) {
       const Rules = NumberPath.Rules;
-      const meta = Rules.getRuleMeta(level.rule);
+      const activeRule = Rules.getActiveRule(ruleState);
+      const meta = Rules.getRuleMeta(activeRule);
+      const stageInfo = Rules.getStageInfo(ruleState);
       const record = this.getLevelRecord(level.id);
       const maxMistakes = ruleState.penaltyConfig.maxMistakes;
 
@@ -509,10 +524,16 @@
         levelIndex >= totalLevels - 1 || !this.isLevelUnlocked(levelIndex + 1);
 
       if (this.els.boardRuleTitle) {
+        this.els.boardRuleStage.textContent =
+          "STAGE " + stageInfo.stageNumber + " / " + stageInfo.totalStages;
         this.els.boardRuleTitle.textContent = meta.label;
         this.els.boardRuleCue.textContent = meta.cue || meta.description;
+        this.els.boardRuleNext.textContent =
+          stageInfo.remainingToShift > 0
+            ? "Shift in " + stageInfo.remainingToShift + (stageInfo.remainingToShift === 1 ? " tile" : " tiles")
+            : "Final Stage";
         this.els.boardRulePenalty.textContent =
-          "Mistake: −" + ruleState.penaltyConfig.scorePenalty + " pts";
+          "−" + ruleState.penaltyConfig.scorePenalty + " pts";
       }
 
       this.els.ruleBadge.textContent = meta.label;
@@ -542,9 +563,50 @@
       }, 2100);
     }
 
+    isRuleChangeOpen() {
+      return Boolean(
+        this.els.overlayRuleChange && !this.els.overlayRuleChange.classList.contains("hidden")
+      );
+    }
+
+    showRuleChange({ stageNumber, totalStages, newRule }) {
+      const meta = NumberPath.Rules.getRuleMeta(newRule);
+
+      // Animate banner shift
+      if (this.els.boardRuleBanner) {
+        this.els.boardRuleBanner.classList.remove("rule-banner-shift");
+        void this.els.boardRuleBanner.offsetWidth;
+        this.els.boardRuleBanner.classList.add("rule-banner-shift");
+      }
+
+      if (this.els.overlayRuleChange) {
+        this.els.ruleChangeKicker.textContent =
+          "⚡ CHECKPOINT · STAGE " + stageNumber + " / " + totalStages;
+        this.els.ruleChangeTitle.textContent = meta.label;
+        this.els.ruleChangeDesc.textContent = meta.description;
+        this.els.overlayRuleChange.classList.remove("hidden");
+
+        if (this.ruleChangeTimer) clearTimeout(this.ruleChangeTimer);
+        this.ruleChangeTimer = setTimeout(() => {
+          this.hideRuleChange();
+        }, 2600);
+      }
+    }
+
+    hideRuleChange() {
+      if (this.ruleChangeTimer) {
+        clearTimeout(this.ruleChangeTimer);
+        this.ruleChangeTimer = null;
+      }
+      if (this.els.overlayRuleChange) {
+        this.els.overlayRuleChange.classList.add("hidden");
+      }
+    }
+
     hideOverlays() {
       this.els.overlayVictory.classList.add("hidden");
       this.els.overlayDefeat.classList.add("hidden");
+      this.hideRuleChange();
     }
 
     showVictory({ stars, score, moves, par, hasNext }) {

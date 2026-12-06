@@ -92,6 +92,8 @@
       this.hoverCell = null;
       this.shakeTimer = 0;
       this.invalidFlashes = [];
+      this.newlyValidHighlights = [];
+      this.ruleWave = null;
       this.particles = [];
       this.floatingTexts = [];
       this.metrics = null;
@@ -181,6 +183,25 @@
       this.shakeTimer = 0.28;
     }
 
+    triggerRuleChange(originPos, validTiles = []) {
+      this.ruleWave = {
+        r: originPos.r,
+        c: originPos.c,
+        life: 0.95,
+        maxLife: 0.95
+      };
+      this.newlyValidHighlights = validTiles.map((t) => ({
+        r: t.r,
+        c: t.c,
+        life: 2.8,
+        maxLife: 2.8
+      }));
+      this.spawnBurst(originPos.r, originPos.c, "#fbbf24", 22);
+      validTiles.slice(0, 8).forEach((t) => {
+        this.spawnBurst(t.r, t.c, "#38bdf8", 5);
+      });
+    }
+
     spawnBurst(r, c, color, count = 14) {
       if (!this.metrics) return;
       const center = this.metrics.cellCenter(r, c);
@@ -217,12 +238,24 @@
       this.particles = [];
       this.floatingTexts = [];
       this.invalidFlashes = [];
+      this.newlyValidHighlights = [];
+      this.ruleWave = null;
       this.shakeTimer = 0;
     }
 
     update(dt) {
       if (this.shakeTimer > 0) {
         this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      }
+      if (this.ruleWave) {
+        this.ruleWave.life -= dt;
+        if (this.ruleWave.life <= 0) this.ruleWave = null;
+      }
+      for (let i = this.newlyValidHighlights.length - 1; i >= 0; i -= 1) {
+        this.newlyValidHighlights[i].life -= dt;
+        if (this.newlyValidHighlights[i].life <= 0) {
+          this.newlyValidHighlights.splice(i, 1);
+        }
       }
       for (let i = this.invalidFlashes.length - 1; i >= 0; i -= 1) {
         this.invalidFlashes[i].life -= dt;
@@ -763,6 +796,43 @@
         ctx.fill();
         ctx.restore();
       });
+
+      // Render Newly Valid Tile Highlights (during checkpoint rule shift)
+      this.newlyValidHighlights.forEach((hl) => {
+        const ratio = Math.max(0, hl.life / hl.maxLife);
+        const pulse = 0.55 + 0.45 * Math.sin(timeSec * 10);
+        const pos = metrics.cellTopLeft(hl.r, hl.c);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ratio * 1.4) * pulse;
+        drawRoundedRect(ctx, pos.x - 2, pos.y - 2, cellSize + 4, cellSize - 2, tileRadius + 2);
+        ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
+        ctx.fill();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Render Expanding Rule-Change Shockwave
+      if (this.ruleWave) {
+        const progress = 1 - this.ruleWave.life / this.ruleWave.maxLife;
+        const wCenter = metrics.cellCenter(this.ruleWave.r, this.ruleWave.c);
+        const radius = progress * this.logicalSize * 0.85;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.75);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(wCenter.x, wCenter.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(wCenter.x, wCenter.y, radius * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Render Invalid Flash Feedback
       this.invalidFlashes.forEach((flash) => {

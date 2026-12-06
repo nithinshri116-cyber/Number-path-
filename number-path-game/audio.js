@@ -109,6 +109,19 @@
       this._playTone({ freq: 170, endFreq: 70, type: "square", duration: 0.25, volume: 0.08, delay: 0.06 });
     }
 
+    playRuleShift() {
+      const notes = [440, 554.37, 659.25, 880];
+      notes.forEach((freq, i) => {
+        this._playTone({
+          freq,
+          type: "sine",
+          duration: 0.14,
+          volume: 0.12,
+          delay: i * 0.06
+        });
+      });
+    }
+
     playWin() {
       const notes = [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((freq, i) => {

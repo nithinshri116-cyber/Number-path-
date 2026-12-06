@@ -160,11 +160,14 @@
         <!-- Prominent Active Rule Banner Above Board -->
         <div id="board-rule-banner" class="board-rule-banner" role="region" aria-label="Active Rule">
           <div class="board-rule-main">
-            <span class="board-rule-kicker">RULE</span>
+            <span id="board-rule-stage" class="board-rule-kicker">STAGE 1 / 2</span>
             <strong id="board-rule-title" class="board-rule-title">EVEN NUMBERS</strong>
             <span id="board-rule-cue" class="board-rule-cue">Walk only on 2, 4, 6, 8, 10...</span>
           </div>
-          <span id="board-rule-penalty" class="board-rule-penalty">Mistake: −50 pts</span>
+          <div class="board-rule-meta">
+            <span id="board-rule-next" class="board-rule-next">Shift in 3 tiles</span>
+            <span id="board-rule-penalty" class="board-rule-penalty">−50 pts</span>
+          </div>
         </div>
 
         <div class="canvas-frame">
@@ -197,6 +200,18 @@
                 <button id="btn-defeat-undo" class="btn-secondary" type="button">Undo Last Move</button>
                 <button id="btn-defeat-restart" class="btn-primary" type="button">Restart Level</button>
               </div>
+            </div>
+          </div>
+
+          <!-- Checkpoint Rule-Change Overlay (gives player time to understand new rule) -->
+          <div id="overlay-rule-change" class="rule-change-overlay hidden" role="status" aria-live="assertive">
+            <div class="rule-change-card">
+              <span id="rule-change-kicker" class="rule-change-kicker">⚡ CHECKPOINT · STAGE 2 / 3</span>
+              <h3 id="rule-change-title" class="rule-change-title">ODD NUMBERS</h3>
+              <p id="rule-change-desc" class="rule-change-desc">Walk only on 1, 3, 5, 7, 9...</p>
+              <button id="btn-rule-continue" class="rule-change-btn" type="button">
+                Got it! (Newly valid tiles highlighted)
+              </button>
             </div>
           </div>
         </div>

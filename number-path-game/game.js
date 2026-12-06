@@ -43,10 +43,17 @@
         onRestart: () => this.restartLevel(),
         onToggleMute: () => this.toggleMute(),
         onEscape: () => {
-          if (this.ui.isModalOpen()) {
+          if (this.ui.isRuleChangeOpen()) {
+            this.ui.hideRuleChange();
+          } else if (this.ui.isModalOpen()) {
             this.ui.closeModals();
           } else if (this.ui.isMainMenuVisible()) {
             this.ui.hideMainMenu();
+          }
+        },
+        onConfirm: () => {
+          if (this.ui.isRuleChangeOpen()) {
+            this.ui.hideRuleChange();
           }
         },
         getPlayerPos: () => ({ r: this.player.r, c: this.player.c })
@@ -107,6 +114,8 @@
       this.ruleState = snap.ruleState;
       this.hazardState = snap.hazardState;
       this.status = "playing";
+      this.board.newlyValidHighlights = [];
+      this.board.ruleWave = null;
 
       this.ui.hideOverlays();
       this.audio.playUndo();
@@ -122,7 +131,14 @@
     }
 
     tryMove(dr, dc) {
-      if (this.ui.isModalOpen() || this.ui.isIntroVisible() || this.ui.isMainMenuVisible()) return;
+      if (
+        this.ui.isModalOpen() ||
+        this.ui.isIntroVisible() ||
+        this.ui.isMainMenuVisible() ||
+        this.ui.isRuleChangeOpen()
+      ) {
+        return;
+      }
       if (this.status !== "playing") return;
       if (Math.abs(dr) + Math.abs(dc) !== 1) return;
 
@@ -213,6 +229,7 @@
 
       // Apply number collection & live score updates
       let collectedNow = false;
+      let ruleChangeInfo = null;
       if (numTile) {
         const outcome = NumberPath.Rules.applyNumberTile(this.ruleState, numTile);
         collectedNow = outcome.newlyCollected;
@@ -222,6 +239,9 @@
           this.board.spawnBurst(nr, nc, "#34d399", 14);
           if (outcome.pointsAwarded > 0) {
             this.board.spawnFloatingText(nr, nc, "+" + outcome.pointsAwarded, "#34d399");
+          }
+          if (outcome.ruleChanged) {
+            ruleChangeInfo = outcome;
           }
         }
       } else if (!isGoal) {
@@ -281,7 +301,20 @@
         this.audio.playStep();
       }
 
+      // Synchronously update HUD & displayed rule instruction first
       this._syncHUD();
+
+      // Trigger Rule-Change Animation, Highlight Newly Valid Tiles & Pause for Comprehension
+      if (ruleChangeInfo) {
+        this.audio.playRuleShift();
+        const newlyValid = NumberPath.Rules.getNewlyValidTiles(this.ruleState, lvl);
+        this.board.triggerRuleChange(toPos, newlyValid);
+        this.ui.showRuleChange({
+          stageNumber: ruleChangeInfo.stageNumber,
+          totalStages: ruleChangeInfo.totalStages,
+          newRule: ruleChangeInfo.newRule
+        });
+      }
     }
 
     _syncHUD() {
