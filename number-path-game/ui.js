@@ -531,15 +531,21 @@
       this.els.btnNextLevel.disabled =
         levelIndex >= totalLevels - 1 || !this.isLevelUnlocked(levelIndex + 1);
 
+      const activeChallenge = Rules.getActiveChallenge(ruleState);
       if (this.els.boardRuleTitle) {
         this.els.boardRuleStage.textContent =
           "STAGE " + stageInfo.stageNumber + " / " + stageInfo.totalStages;
-        this.els.boardRuleTitle.textContent = meta.label;
-        this.els.boardRuleCue.textContent = meta.cue || meta.description;
-        this.els.boardRuleNext.textContent =
-          stageInfo.remainingToShift > 0
-            ? "Shift in " + stageInfo.remainingToShift + (stageInfo.remainingToShift === 1 ? " tile" : " tiles")
-            : "Final Stage";
+        this.els.boardRuleTitle.textContent = activeChallenge
+          ? meta.label + " · Target = " + activeChallenge.target
+          : meta.label;
+        this.els.boardRuleCue.textContent = activeChallenge
+          ? "Solve: " + activeChallenge.left + " " + activeChallenge.op + " ? = " + activeChallenge.target
+          : meta.cue || meta.description;
+        this.els.boardRuleNext.textContent = stageInfo.shiftByOpTile
+          ? "Next: Step on ⚡ OP"
+          : stageInfo.remainingToShift > 0
+          ? "Shift in " + stageInfo.remainingToShift + (stageInfo.remainingToShift === 1 ? " tile" : " tiles")
+          : "Final Stage";
         this.els.boardRulePenalty.textContent =
           "−" + ruleState.penaltyConfig.scorePenalty + " pts";
       }
@@ -626,7 +632,7 @@
       );
     }
 
-    showRuleChange({ stageNumber, totalStages, newRule }) {
+    showRuleChange({ stageNumber, totalStages, newRule, challenge }) {
       const meta = NumberPath.Rules.getRuleMeta(newRule);
 
       // Animate banner shift
@@ -639,9 +645,12 @@
       if (this.els.overlayRuleChange) {
         this.els.ruleChangeKicker.textContent =
           "⚡ CHECKPOINT · STAGE " + stageNumber + " / " + totalStages;
-        this.els.ruleChangeTitle.textContent = meta.label;
-        this.els.ruleChangeDesc.textContent =
-          meta.description + (meta.explanation ? " " + meta.explanation : "");
+        this.els.ruleChangeTitle.textContent = challenge
+          ? meta.label + " · Target = " + challenge.target
+          : meta.label;
+        this.els.ruleChangeDesc.textContent = challenge
+          ? "Solve: " + challenge.left + " " + challenge.op + " ? = " + challenge.target + " (" + meta.explanation + ")"
+          : meta.description + (meta.explanation ? " " + meta.explanation : "");
         this.els.overlayRuleChange.classList.remove("hidden");
 
         if (this.ruleChangeTimer) clearTimeout(this.ruleChangeTimer);

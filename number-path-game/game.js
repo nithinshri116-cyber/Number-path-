@@ -13,7 +13,10 @@
       this.status = "playing"; // "playing" | "victory" | "defeat"
 
       // Guarantee every level has at least one valid route from START to EXIT
-      this.levels.forEach((lvl) => NumberPath.Rules.ensureSolvableLevel(lvl));
+      this.levels.forEach((lvl) => {
+        NumberPath.Hazards.validateOrPruneHazards(lvl);
+        NumberPath.Rules.ensureSolvableLevel(lvl);
+      });
 
       this.canvas = document.getElementById("game-canvas");
       this.audio = new NumberPath.Audio();
@@ -79,6 +82,7 @@
       if (!this.ui.isLevelUnlocked(index)) return;
       this.currentLevelIndex = index;
       const lvl = this.level;
+      NumberPath.Hazards.validateOrPruneHazards(lvl);
       NumberPath.Rules.ensureSolvableLevel(lvl);
 
       if (this.victoryTimer) {
@@ -175,8 +179,13 @@
         return;
       }
 
-      // 3. Static / toggleable hazard block check (collapsed crumble, closed gate)
-      const blockCheck = NumberPath.Hazards.isTileBlocked(this.hazardState, nr, nc);
+      // 3. Static / temporary / toggleable hazard block check
+      const blockCheck = NumberPath.Hazards.isTileBlocked(
+        this.hazardState,
+        nr,
+        nc,
+        this.player.moves + 1
+      );
       if (blockCheck.blocked) {
         this.player.triggerBump(dr, dc);
         this.board.triggerInvalidFlash(nr, nc);
@@ -240,9 +249,10 @@
       const toPos = { r: nr, c: nc };
       this.player.moveTo(nr, nc);
 
-      // Apply number collection & live score updates
+      // Apply number collection, special operation tiles & live score updates
       let collectedNow = false;
       let ruleChangeInfo = null;
+      const opTile = NumberPath.Rules.getOpTileAt(lvl, nr, nc);
       if (numTile) {
         const outcome = NumberPath.Rules.applyNumberTile(this.ruleState, numTile);
         collectedNow = outcome.newlyCollected;
@@ -256,6 +266,15 @@
           if (outcome.ruleChanged) {
             ruleChangeInfo = outcome;
           }
+        }
+      } else if (opTile) {
+        const opOutcome = NumberPath.Rules.activateOperationTile(this.ruleState, opTile);
+        const safePts = NumberPath.Rules.applySafeTileScore(this.ruleState, nr, nc);
+        if (safePts > 0) {
+          this.board.spawnFloatingText(nr, nc, "+" + safePts, "#fde047");
+        }
+        if (opOutcome.ruleChanged) {
+          ruleChangeInfo = opOutcome;
         }
       } else if (!isGoal) {
         const safePts = NumberPath.Rules.applySafeTileScore(this.ruleState, nr, nc);
@@ -354,7 +373,8 @@
         this.ui.showRuleChange({
           stageNumber: ruleChangeInfo.stageNumber,
           totalStages: ruleChangeInfo.totalStages,
-          newRule: ruleChangeInfo.newRule
+          newRule: ruleChangeInfo.newRule,
+          challenge: NumberPath.Rules.getActiveChallenge(this.ruleState)
         });
       }
     }

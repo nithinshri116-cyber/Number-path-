@@ -1,5 +1,5 @@
 /* ==========================================================================
-   hazards.js — Turn-Based Hazards, Red Tiles, Danger Zones & Warnings
+   hazards.js — Moving Hazards, Temp Blocks, Warnings, Collision & Safe Zones
    ========================================================================== */
 (function (global) {
   "use strict";
@@ -26,6 +26,13 @@
         warningOn: dz.warningOn,
         armedOn: dz.armedOn
       })),
+      tempBlocked: (h.tempBlocked || []).map((tb) => ({
+        r: tb.r,
+        c: tb.c,
+        period: tb.period,
+        warningOn: tb.warningOn,
+        blockedOn: tb.blockedOn
+      })),
       safeTiles: (h.safeTiles || []).map((pos) => ({
         r: pos[0],
         c: pos[1]
@@ -38,7 +45,8 @@
       sentinels: (h.sentinels || []).map((s) => ({
         path: s.path.map((p) => [p[0], p[1]]),
         index: s.index || 0,
-        dir: s.dir || 1
+        dir: s.dir || 1,
+        pattern: s.pattern || "pingpong"
       })),
       switches: (h.switches || []).map((sw) => ({
         r: sw.r,
@@ -59,12 +67,14 @@
       spikes: state.spikes.map((s) => ({ ...s })),
       redTiles: state.redTiles.map((rt) => ({ ...rt })),
       dangerZones: state.dangerZones.map((dz) => ({ ...dz })),
+      tempBlocked: state.tempBlocked.map((tb) => ({ ...tb })),
       safeTiles: state.safeTiles.map((st) => ({ ...st })),
       crumbles: state.crumbles.map((c) => ({ ...c })),
       sentinels: state.sentinels.map((s) => ({
         path: s.path.map((p) => [p[0], p[1]]),
         index: s.index,
-        dir: s.dir
+        dir: s.dir,
+        pattern: s.pattern
       })),
       switches: state.switches.map((sw) => ({ ...sw })),
       gates: state.gates.map((g) => ({ ...g }))
@@ -91,12 +101,24 @@
     return (dz.armedOn - (turn % dz.period) + dz.period) % dz.period;
   }
 
+  function isTempBlocked(tb, turn) {
+    return turn % tb.period === tb.blockedOn;
+  }
+
+  function isTempBlockedWarning(tb, turn) {
+    return turn % tb.period === tb.warningOn;
+  }
+
   function getRedTileAt(hazardState, r, c) {
     return hazardState.redTiles.find((rt) => rt.r === r && rt.c === c) || null;
   }
 
   function getDangerZoneAt(hazardState, r, c) {
     return hazardState.dangerZones.find((dz) => dz.r === r && dz.c === c) || null;
+  }
+
+  function getTempBlockedAt(hazardState, r, c) {
+    return hazardState.tempBlocked.find((tb) => tb.r === r && tb.c === c) || null;
   }
 
   function getSafeTileAt(hazardState, r, c) {
@@ -119,7 +141,7 @@
     return hazardState.switches.find((sw) => sw.r === r && sw.c === c) || null;
   }
 
-  function isTileBlocked(hazardState, r, c) {
+  function isTileBlocked(hazardState, r, c, turn = 0) {
     const crumble = getCrumbleAt(hazardState, r, c);
     if (crumble && crumble.broken) {
       return { blocked: true, reason: "That glass tile already collapsed!" };
@@ -128,14 +150,33 @@
     if (gate && !gate.open) {
       return { blocked: true, reason: "Laser Gate " + gate.id + " is locked! Find its Switch." };
     }
+    const tb = getTempBlockedAt(hazardState, r, c);
+    if (tb && isTempBlocked(tb, turn)) {
+      return { blocked: true, reason: "Tile is temporarily blocked! Wait a turn." };
+    }
     return { blocked: false };
   }
 
+  /**
+   * Computes next movement step according to the hazard's movement pattern
+   * ("pingpong" reverses at ends; "loop" wraps back to index 0).
+   */
   function getNextSentinelStep(sentinel) {
     const len = sentinel.path.length;
     if (len <= 1) {
       return { index: sentinel.index, dir: sentinel.dir, pos: sentinel.path[0] };
     }
+
+    if (sentinel.pattern === "loop") {
+      const nextIdx = (sentinel.index + 1) % len;
+      return {
+        index: nextIdx,
+        dir: 1,
+        pos: sentinel.path[nextIdx]
+      };
+    }
+
+    // Default: "pingpong"
     let dir = sentinel.dir;
     let nextIdx = sentinel.index + dir;
     if (nextIdx >= len || nextIdx < 0) {
@@ -150,8 +191,34 @@
   }
 
   /**
-   * Non-mutating check: predicts whether stepping from fromPos -> toPos on nextTurn
-   * will enter a dangerous tile (used for safe-path highlighting & warnings).
+   * Returns active warning indicators for the current turn (used by renderer & AI).
+   */
+  function getWarningIndicators(hazardState, turn) {
+    const warnings = [];
+    hazardState.dangerZones.forEach((dz) => {
+      if (isDangerZoneWarning(dz, turn)) {
+        warnings.push({ r: dz.r, c: dz.c, type: "dangerZone" });
+      }
+    });
+    hazardState.tempBlocked.forEach((tb) => {
+      if (isTempBlockedWarning(tb, turn)) {
+        warnings.push({ r: tb.r, c: tb.c, type: "tempBlocked" });
+      }
+    });
+    hazardState.spikes.forEach((sp) => {
+      if (turnsUntilSpikeArmed(sp, turn) === 1) {
+        warnings.push({ r: sp.r, c: sp.c, type: "spike" });
+      }
+    });
+    hazardState.sentinels.forEach((sent) => {
+      const next = getNextSentinelStep(sent);
+      warnings.push({ r: next.pos[0], c: next.pos[1], type: "sentinel" });
+    });
+    return warnings;
+  }
+
+  /**
+   * Non-mutating collision prediction for safe-path highlighting & warnings.
    */
   function isTileDangerousOnTurn(hazardState, fromPos, toPos, nextTurn) {
     if (getRedTileAt(hazardState, toPos.r, toPos.c)) {
@@ -184,6 +251,73 @@
     return { dangerous: false };
   }
 
+  /**
+   * Explicit collision detection against static, temporary, and moving hazards.
+   */
+  function checkCollision(hazardState, fromPos, toPos, nextTurn) {
+    if (getRedTileAt(hazardState, toPos.r, toPos.c)) {
+      return { hit: true, reason: "Entered a Dangerous Red Tile!" };
+    }
+    const dz = getDangerZoneAt(hazardState, toPos.r, toPos.c);
+    if (dz && isDangerZoneArmed(dz, nextTurn)) {
+      return { hit: true, reason: "Caught in a Temporary Danger Zone!" };
+    }
+    const spike = getSpikeAt(hazardState, toPos.r, toPos.c);
+    if (spike && isSpikeArmed(spike, nextTurn)) {
+      return { hit: true, reason: "Stepped onto an armed Pulse Spike!" };
+    }
+    for (let i = 0; i < hazardState.sentinels.length; i += 1) {
+      const sent = hazardState.sentinels[i];
+      const oldPos = sent.path[sent.index];
+      const newPos = sent.path[sent.index];
+      const landedOnPlayer = newPos[0] === toPos.r && newPos[1] === toPos.c;
+      const swappedWithPlayer =
+        fromPos &&
+        newPos[0] === fromPos.r &&
+        newPos[1] === fromPos.c &&
+        oldPos[0] === toPos.r &&
+        oldPos[1] === toPos.c;
+      if (landedOnPlayer || swappedWithPlayer) {
+        return { hit: true, reason: "Hit by a Moving Hazard!" };
+      }
+    }
+    return { hit: false };
+  }
+
+  /**
+   * Safe-zone detection: checks if (r, c) is a safe haven or hazard-free on turn.
+   */
+  function isSafeZone(hazardState, level, r, c, turn = 0) {
+    if (level && level.start && level.start.r === r && level.start.c === c) {
+      return { safe: true, type: "start" };
+    }
+    if (level && level.goal && level.goal.r === r && level.goal.c === c) {
+      return { safe: true, type: "exit" };
+    }
+    if (getSafeTileAt(hazardState, r, c)) {
+      return { safe: true, type: "safeTile" };
+    }
+    if (getRedTileAt(hazardState, r, c)) {
+      return { safe: false, type: "redTile" };
+    }
+    const dz = getDangerZoneAt(hazardState, r, c);
+    if (dz && isDangerZoneArmed(dz, turn)) {
+      return { safe: false, type: "dangerZone" };
+    }
+    const sp = getSpikeAt(hazardState, r, c);
+    if (sp && isSpikeArmed(sp, turn)) {
+      return { safe: false, type: "spike" };
+    }
+    const onSentinel = hazardState.sentinels.some((s) => {
+      const pos = s.path[s.index];
+      return pos[0] === r && pos[1] === c;
+    });
+    if (onSentinel) {
+      return { safe: false, type: "sentinel" };
+    }
+    return { safe: true, type: "clear" };
+  }
+
   function advanceTurn(hazardState, fromPos, toPos, nextTurn) {
     // 1. Static Dangerous Red Tile
     if (getRedTileAt(hazardState, toPos.r, toPos.c)) {
@@ -202,7 +336,7 @@
       return { hit: true, reason: "Stepped onto an armed Pulse Spike!" };
     }
 
-    // 4. Advance sentinels and test collision (destination or head-on swap)
+    // 4. Advance sentinels along their movement pattern and test collision
     for (let i = 0; i < hazardState.sentinels.length; i += 1) {
       const sent = hazardState.sentinels[i];
       const oldPos = sent.path[sent.index];
@@ -246,6 +380,27 @@
     return { hit: false, crumbled, switchToggled };
   }
 
+  /**
+   * Ensures hazards never block every valid route to EXIT.
+   * Uses Rules.verifyLevelSolvable and prunes blocking hazards if needed.
+   */
+  function validateOrPruneHazards(level) {
+    const Rules = NumberPath.Rules;
+    if (!Rules || typeof Rules.verifyLevelSolvable !== "function") {
+      return { solvable: true, pruned: false };
+    }
+    const check = Rules.verifyLevelSolvable(level);
+    if (check.solvable) {
+      return { solvable: true, pruned: false, minMoves: check.minMoves };
+    }
+    const repaired = Rules.ensureSolvableLevel(level);
+    return {
+      solvable: repaired.verification.solvable,
+      pruned: repaired.repaired,
+      minMoves: repaired.verification.minMoves
+    };
+  }
+
   NumberPath.Hazards = {
     createHazardState,
     cloneHazardState,
@@ -254,16 +409,23 @@
     isDangerZoneArmed,
     isDangerZoneWarning,
     turnsUntilDangerZoneArmed,
+    isTempBlocked,
+    isTempBlockedWarning,
     getRedTileAt,
     getDangerZoneAt,
+    getTempBlockedAt,
     getSafeTileAt,
     getCrumbleAt,
     getGateAt,
     getSpikeAt,
     getSwitchAt,
     isTileBlocked,
-    isTileDangerousOnTurn,
     getNextSentinelStep,
-    advanceTurn
+    getWarningIndicators,
+    isTileDangerousOnTurn,
+    checkCollision,
+    isSafeZone,
+    advanceTurn,
+    validateOrPruneHazards
   };
 })(window);

@@ -100,39 +100,75 @@
     },
     {
       id: 3,
-      name: "Prime Surge",
-      subtitle: "×5 → Prime → Multiples of 3",
+      name: "Operation Vault",
+      subtitle: "Addition → Subtraction → Multiply",
       difficulty: "Medium",
+      safePathHighlight: true,
       rows: 6,
       cols: 6,
       par: 10,
       start: { r: 5, c: 0 },
       goal: { r: 0, c: 5 },
-      rule: { mode: "MULTIPLES_OF_5" },
+      rule: { mode: "OP_ADDITION" },
       ruleStages: [
-        { atCount: 0, rule: { mode: "MULTIPLES_OF_5" } },
-        { atCount: 2, rule: { mode: "PRIME_NUMBERS" } },
-        { atCount: 4, rule: { mode: "MULTIPLES_OF_3" } }
+        {
+          atCount: 0,
+          rule: { mode: "OP_ADDITION" },
+          challenges: [
+            { left: 5, op: "+", target: 10 },
+            { left: 4, op: "+", target: 12 }
+          ]
+        },
+        {
+          atCount: null,
+          rule: { mode: "OP_SUBTRACTION" },
+          challenges: [
+            { left: 8, op: "-", target: 4 },
+            { left: 11, op: "-", target: 5 }
+          ]
+        },
+        {
+          atCount: null,
+          rule: { mode: "OP_MULTIPLICATION" },
+          challenges: [
+            { left: 3, op: "×", target: 12 },
+            { left: 6, op: "×", target: 18 },
+            { left: 5, op: "×", target: 20 }
+          ]
+        }
       ],
-      mistakePenalty: { scorePenalty: 60, movePenalty: 0, maxMistakes: 5 },
+      opTiles: [
+        { r: 4, c: 2, targetStage: 1, symbol: "−", label: "SUB" },
+        { r: 2, c: 3, targetStage: 2, symbol: "×", label: "MUL" }
+      ],
+      mistakePenalty: { scorePenalty: 60, movePenalty: 0, maxMistakes: 5, maxLives: 3 },
       walls: [
-        [1, 1], [1, 2], [3, 3], [3, 4], [4, 1]
+        [1, 0], [4, 4]
       ],
       numbers: mapNumbers([
-        [5, 1, 5], [5, 2, 10], [5, 3, 14], [5, 4, 15], [5, 5, 20],
-        [4, 0, 8], [4, 2, 7], [4, 3, 11], [4, 4, 12], [4, 5, 15],
-        [3, 0, 15], [3, 1, 9], [3, 2, 13], [3, 5, 18],
-        [2, 0, 20], [2, 1, 17], [2, 2, 19], [2, 3, 22], [2, 4, 25], [2, 5, 21],
-        [1, 0, 23], [1, 3, 27], [1, 4, 28], [1, 5, 24],
-        [0, 0, 29], [0, 1, 30], [0, 2, 31], [0, 3, 33], [0, 4, 34]
+        [5, 1, 5],  [5, 3, 7],  [5, 4, 9],  [5, 5, 12],
+        [4, 0, 3],  [4, 1, 8],  [4, 3, 2],  [4, 5, 14],
+        [3, 0, 6],  [3, 1, 9],  [3, 2, 4],  [3, 3, 6],  [3, 4, 10], [3, 5, 15],
+        [2, 0, 11], [2, 1, 7],  [2, 2, 13], [2, 4, 4],  [2, 5, 16],
+        [1, 1, 8],  [1, 2, 12], [1, 3, 9],  [1, 4, 3],  [1, 5, 4],
+        [0, 0, 14], [0, 1, 5],  [0, 2, 18], [0, 4, 7]
       ]),
       hazards: {
-        spikes: [
-          { r: 4, c: 3, period: 2, armedOn: 1 },
-          { r: 2, c: 2, period: 3, armedOn: 2 }
+        spikes: [],
+        redTiles: [],
+        dangerZones: [
+          { r: 5, c: 3, period: 3, warningOn: 0, armedOn: 1 }
         ],
-        crumbles: [[4, 2], [1, 5]],
-        sentinels: [],
+        tempBlocked: [
+          { r: 3, c: 4, period: 3, warningOn: 1, blockedOn: 2 }
+        ],
+        safeTiles: [
+          [5, 2], [0, 3]
+        ],
+        crumbles: [],
+        sentinels: [
+          { path: [[1, 1], [1, 2], [2, 2], [2, 1]], index: 0, dir: 1, pattern: "loop" }
+        ],
         switches: [],
         gates: []
       }

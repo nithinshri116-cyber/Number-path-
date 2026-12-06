@@ -310,10 +310,10 @@
     }
 
     _evaluateCellMove(r, c, ctxInfo) {
-      const { wallSet, hazardState, ruleState, numberMap, goalUnlocked, level } = ctxInfo;
+      const { wallSet, hazardState, ruleState, numberMap, goalUnlocked, level, nextTurn } = ctxInfo;
       const key = r + "," + c;
       if (wallSet.has(key)) return { valid: false, reason: "wall" };
-      if (NumberPath.Hazards.isTileBlocked(hazardState, r, c).blocked) {
+      if (NumberPath.Hazards.isTileBlocked(hazardState, r, c, nextTurn || 0).blocked) {
         return { valid: false, reason: "blocked" };
       }
       const numTile = numberMap.get(key);
@@ -368,7 +368,15 @@
       );
 
       const goalUnlocked = Rules.isGoalUnlocked(ruleState);
-      const ctxInfo = { wallSet, hazardState, ruleState, numberMap, goalUnlocked, level };
+      const ctxInfo = {
+        wallSet,
+        hazardState,
+        ruleState,
+        numberMap,
+        goalUnlocked,
+        level,
+        nextTurn: player.moves + 1
+      };
 
       // Render every rounded-square tile
       for (let r = 0; r < level.rows; r += 1) {
@@ -380,7 +388,9 @@
           const isWall = wallSet.has(key);
           const redTile = Hazards.getRedTileAt(hazardState, r, c);
           const dangerZone = Hazards.getDangerZoneAt(hazardState, r, c);
+          const tempBlock = Hazards.getTempBlockedAt(hazardState, r, c);
           const safeTile = Hazards.getSafeTileAt(hazardState, r, c);
+          const opTile = Rules.getOpTileAt(level, r, c);
           const crumble = Hazards.getCrumbleAt(hazardState, r, c);
           const spike = Hazards.getSpikeAt(hazardState, r, c);
           const gate = Hazards.getGateAt(hazardState, r, c);
@@ -479,6 +489,42 @@
               border: "#fbbf24",
               borderWidth: 2.2
             });
+          } else if (tempBlock && Hazards.isTempBlocked(tempBlock, player.moves)) {
+            // Temporarily Blocked Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#475569",
+              bottom: "#334155",
+              lip: "#1e293b",
+              border: "#fbbf24",
+              borderWidth: 2
+            });
+          } else if (tempBlock && Hazards.isTempBlockedWarning(tempBlock, player.moves)) {
+            // Temp Blocked Warning Phase
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#713f12",
+              bottom: "#422006",
+              lip: "#1c1917",
+              border: "#fde047",
+              borderWidth: 2
+            });
+          } else if (opTile) {
+            // Special Operation Tile (activates next stage)
+            const opUsed = ruleState.activatedOpKeys && ruleState.activatedOpKeys.indexOf(key) !== -1;
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, opUsed
+              ? {
+                  top: "#065f46",
+                  bottom: "#064e3b",
+                  lip: "#022c22",
+                  border: "#6ee7b7",
+                  borderWidth: 1.8
+                }
+              : {
+                  top: "#9333ea",
+                  bottom: "#6b21a8",
+                  lip: "#3b0764",
+                  border: "#fde047",
+                  borderWidth: 2.2
+                });
           } else if (numTile) {
             const collected = Rules.isCollected(ruleState, r, c);
             const discoveredInvalid = Rules.isDiscoveredInvalid(ruleState, r, c);
@@ -652,6 +698,41 @@
               ctx.textBaseline = "bottom";
               ctx.fillText(String(dzUntil), pos.x + cellSize - 6, pos.y + cellSize - 7);
             }
+            ctx.restore();
+          }
+
+          // Temporary Blocked Tile Label
+          if (tempBlock) {
+            const tbBlocked = Hazards.isTempBlocked(tempBlock, player.moves);
+            const tbWarn = Hazards.isTempBlockedWarning(tempBlock, player.moves);
+            ctx.save();
+            if (tbBlocked) {
+              ctx.fillStyle = "#fde68a";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.22)) + "px sans-serif";
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText("⛔", pos.x + 5, pos.y + 4);
+            } else if (tbWarn) {
+              ctx.fillStyle = "#fde047";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.2)) + "px sans-serif";
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText("⏳", pos.x + 5, pos.y + 4);
+            }
+            ctx.restore();
+          }
+
+          // Special Operation Tile Badge
+          if (opTile) {
+            const opUsed = ruleState.activatedOpKeys && ruleState.activatedOpKeys.indexOf(key) !== -1;
+            ctx.save();
+            ctx.fillStyle = opUsed ? "#a7f3d0" : "#fef08a";
+            ctx.font = "900 " + Math.floor(cellSize * 0.34) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("⚡" + opTile.symbol, center.x, center.y - 3);
+            ctx.font = "800 " + Math.max(9, Math.floor(cellSize * 0.14)) + "px sans-serif";
+            ctx.fillText(opTile.label || "OP", center.x, pos.y + cellSize - Math.max(10, cellSize * 0.16));
             ctx.restore();
           }
 
@@ -835,6 +916,7 @@
             !isWall &&
             !(crumble && crumble.broken) &&
             !(gate && !gate.open) &&
+            !(tempBlock && Hazards.isTempBlocked(tempBlock, player.moves + 1)) &&
             !(numTile && Rules.isDiscoveredInvalid(ruleState, r, c)) &&
             status === "playing";
 

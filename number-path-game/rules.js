@@ -90,6 +90,16 @@
     return value > prevValue;
   }
 
+  function isOperationAnswerValid(challenge, value) {
+    if (!challenge || !Number.isFinite(value)) return false;
+    if (challenge.op === "+") return challenge.left + value === challenge.target;
+    if (challenge.op === "-") return challenge.left - value === challenge.target;
+    if (challenge.op === "×" || challenge.op === "*") {
+      return challenge.left * value === challenge.target;
+    }
+    return false;
+  }
+
   /**
    * Unified boolean rule evaluator for any rule descriptor and number value.
    */
@@ -250,6 +260,30 @@
           explanation: "Every new number you step on must be strictly larger than the previous one.",
           description: "Each number you step on must be strictly greater than the previous number."
         };
+      case "OP_ADDITION":
+        return {
+          label: "ADDITION (+)",
+          cue: "Solve Target = Left + Tile",
+          badgeClass: "mode-sequence",
+          explanation: "Pick the tile number that adds to the left number to equal the Target.",
+          description: "Step on the number that solves the Addition target."
+        };
+      case "OP_SUBTRACTION":
+        return {
+          label: "SUBTRACTION (−)",
+          cue: "Solve Target = Left − Tile",
+          badgeClass: "mode-target_sum",
+          explanation: "Pick the tile number subtracted from the left number to equal the Target.",
+          description: "Step on the number that solves the Subtraction target."
+        };
+      case "OP_MULTIPLICATION":
+        return {
+          label: "MULTIPLICATION (×)",
+          cue: "Solve Target = Left × Tile",
+          badgeClass: "mode-parity",
+          explanation: "Pick the tile number that multiplies with the left number to equal the Target.",
+          description: "Step on the number that solves the Multiplication target."
+        };
       default:
         return {
           label: "NUMBER RULE",
@@ -264,11 +298,14 @@
   function normalizeStages(level) {
     if (Array.isArray(level.ruleStages) && level.ruleStages.length > 0) {
       return level.ruleStages.map((s) => ({
-        atCount: s.atCount || 0,
+        atCount: s.atCount !== undefined ? s.atCount : null,
+        challenges: Array.isArray(s.challenges)
+          ? s.challenges.map((ch) => ({ ...ch }))
+          : null,
         rule: { ...s.rule }
       }));
     }
-    return [{ atCount: 0, rule: { ...(level.rule || { mode: "EVEN_NUMBERS" }) } }];
+    return [{ atCount: 0, challenges: null, rule: { ...(level.rule || { mode: "EVEN_NUMBERS" }) } }];
   }
 
   function _syncActiveRuleProps(state, rule) {
@@ -285,6 +322,7 @@
     const state = {
       stages,
       stageIndex: 0,
+      challengeIndex: 0,
       mode: firstRule.mode,
       divisor: firstRule.divisor || 3,
       step: firstRule.step || 2,
@@ -297,6 +335,7 @@
       penaltyConfig: penalty,
       collectedKeys: [],
       scoredKeys: [],
+      activatedOpKeys: [],
       discoveredInvalidKeys: []
     };
     return state;
@@ -304,8 +343,13 @@
 
   function cloneRuleState(state) {
     return {
-      stages: state.stages.map((s) => ({ atCount: s.atCount, rule: { ...s.rule } })),
+      stages: state.stages.map((s) => ({
+        atCount: s.atCount,
+        challenges: s.challenges ? s.challenges.map((ch) => ({ ...ch })) : null,
+        rule: { ...s.rule }
+      })),
       stageIndex: state.stageIndex,
+      challengeIndex: state.challengeIndex,
       mode: state.mode,
       divisor: state.divisor,
       step: state.step,
@@ -318,6 +362,7 @@
       penaltyConfig: { ...state.penaltyConfig },
       collectedKeys: state.collectedKeys.slice(),
       scoredKeys: state.scoredKeys.slice(),
+      activatedOpKeys: state.activatedOpKeys.slice(),
       discoveredInvalidKeys: state.discoveredInvalidKeys.slice()
     };
   }
@@ -326,17 +371,61 @@
     return ruleState.stages[ruleState.stageIndex].rule;
   }
 
+  function getActiveChallenge(ruleState) {
+    const stage = ruleState.stages[ruleState.stageIndex];
+    if (!stage || !stage.challenges || stage.challenges.length === 0) return null;
+    const idx = Math.min(ruleState.challengeIndex, stage.challenges.length - 1);
+    return stage.challenges[idx];
+  }
+
+  function getOpTileAt(level, r, c) {
+    if (!level || !level.opTiles) return null;
+    return level.opTiles.find((op) => op.r === r && op.c === c) || null;
+  }
+
+  function activateOperationTile(ruleState, opTile) {
+    if (!opTile) return { ruleChanged: false };
+    const key = tileKey(opTile.r, opTile.c);
+    if (ruleState.activatedOpKeys.indexOf(key) !== -1) {
+      return { ruleChanged: false };
+    }
+    ruleState.activatedOpKeys.push(key);
+
+    if (
+      opTile.targetStage !== undefined &&
+      opTile.targetStage !== ruleState.stageIndex &&
+      opTile.targetStage < ruleState.stages.length
+    ) {
+      const previousRule = { ...getActiveRule(ruleState) };
+      ruleState.stageIndex = opTile.targetStage;
+      ruleState.challengeIndex = 0;
+      const newRule = { ...getActiveRule(ruleState) };
+      _syncActiveRuleProps(ruleState, newRule);
+      ruleState.discoveredInvalidKeys = [];
+      return {
+        ruleChanged: true,
+        previousRule,
+        newRule,
+        stageNumber: ruleState.stageIndex + 1,
+        totalStages: ruleState.stages.length
+      };
+    }
+    return { ruleChanged: false };
+  }
+
   function getStageInfo(ruleState) {
     const totalStages = ruleState.stages.length;
     const stageIndex = ruleState.stageIndex;
     const nextStage = stageIndex + 1 < totalStages ? ruleState.stages[stageIndex + 1] : null;
     const collectedCount = ruleState.collectedKeys.length;
+    const hasCountShift = nextStage && nextStage.atCount !== null;
     return {
       stageIndex,
       stageNumber: stageIndex + 1,
       totalStages,
-      nextAtCount: nextStage ? nextStage.atCount : null,
-      remainingToShift: nextStage ? Math.max(0, nextStage.atCount - collectedCount) : 0
+      nextAtCount: hasCountShift ? nextStage.atCount : null,
+      remainingToShift: hasCountShift ? Math.max(0, nextStage.atCount - collectedCount) : 0,
+      shiftByOpTile: Boolean(nextStage && nextStage.atCount === null)
     };
   }
 
@@ -385,6 +474,15 @@
         return "Need " + (ruleState.lastValue * ruleState.factor) + " (×" + ruleState.factor + ")!";
       case "ASCENDING":
         return val + " must be greater than " + ruleState.lastValue + "!";
+      case "OP_ADDITION":
+      case "OP_SUBTRACTION":
+      case "OP_MULTIPLICATION": {
+        const ch = getActiveChallenge(ruleState);
+        if (ch) {
+          return ch.left + " " + ch.op + " " + val + " ≠ " + ch.target + "!";
+        }
+        return val + " does not solve the target!";
+      }
       default:
         return val + " violates the active rule!";
     }
@@ -393,6 +491,18 @@
   function canStepOnNumber(ruleState, numberTile) {
     if (!numberTile) return { ok: true };
     if (isCollected(ruleState, numberTile.r, numberTile.c)) {
+      return { ok: true };
+    }
+
+    if (
+      ruleState.mode === "OP_ADDITION" ||
+      ruleState.mode === "OP_SUBTRACTION" ||
+      ruleState.mode === "OP_MULTIPLICATION"
+    ) {
+      const ch = getActiveChallenge(ruleState);
+      if (ch && !isOperationAnswerValid(ch, numberTile.value)) {
+        return { ok: false, reason: getInvalidReason(ruleState, numberTile.value) };
+      }
       return { ok: true };
     }
 
@@ -415,6 +525,11 @@
     ruleState.collectedKeys.push(key);
     ruleState.lastValue = numberTile.value;
 
+    const stage = ruleState.stages[ruleState.stageIndex];
+    if (stage && stage.challenges && ruleState.challengeIndex < stage.challenges.length - 1) {
+      ruleState.challengeIndex += 1;
+    }
+
     let pointsAwarded = 0;
     if (ruleState.scoredKeys.indexOf(key) === -1) {
       ruleState.scoredKeys.push(key);
@@ -422,14 +537,14 @@
       ruleState.score += pointsAwarded;
     }
 
-    // Check predefined checkpoint stage transitions
+    // Check predefined count-based checkpoint stage transitions
     let ruleChanged = false;
     let previousRule = null;
     let newRule = null;
     const collectedCount = ruleState.collectedKeys.length;
     let nextIdx = ruleState.stageIndex;
     for (let i = ruleState.stageIndex + 1; i < ruleState.stages.length; i += 1) {
-      if (collectedCount >= ruleState.stages[i].atCount) {
+      if (ruleState.stages[i].atCount !== null && collectedCount >= ruleState.stages[i].atCount) {
         nextIdx = i;
       }
     }
@@ -437,9 +552,9 @@
     if (nextIdx !== ruleState.stageIndex) {
       previousRule = { ...getActiveRule(ruleState) };
       ruleState.stageIndex = nextIdx;
+      ruleState.challengeIndex = 0;
       newRule = { ...getActiveRule(ruleState) };
       _syncActiveRuleProps(ruleState, newRule);
-      // Clear previous stage's invalid markings since validity changed
       ruleState.discoveredInvalidKeys = [];
       ruleChanged = true;
     }
@@ -531,6 +646,14 @@
         return ruleState.lastValue === -Infinity
           ? "Pick any starting number → EXIT"
           : "Last: " + ruleState.lastValue + " (Next > " + ruleState.lastValue + ")";
+      case "OP_ADDITION":
+      case "OP_SUBTRACTION":
+      case "OP_MULTIPLICATION": {
+        const ch = getActiveChallenge(ruleState);
+        return ch
+          ? "Target = " + ch.target + " (" + ch.left + " " + ch.op + " ? = " + ch.target + ")"
+          : "Reach EXIT";
+      }
       default:
         return "Reach EXIT";
     }
@@ -635,8 +758,10 @@
         c,
         moves % 6,
         rState.stageIndex,
+        rState.challengeIndex,
         lastKey,
         collectedKey,
+        rState.activatedOpKeys.join(";"),
         brokenKey,
         gateKey,
         sentKey
@@ -671,7 +796,8 @@
 
         const key = nr + "," + nc;
         if (wallSet.has(key)) continue;
-        if (Hazards && cur.hazardState && Hazards.isTileBlocked(cur.hazardState, nr, nc).blocked) {
+        const nextMoves = cur.moves + 1;
+        if (Hazards && cur.hazardState && Hazards.isTileBlocked(cur.hazardState, nr, nc, nextMoves).blocked) {
           continue;
         }
 
@@ -681,8 +807,11 @@
           if (!canStepOnNumber(nextRule, numTile).ok) continue;
           applyNumberTile(nextRule, numTile);
         }
+        const opTile = getOpTileAt(level, nr, nc);
+        if (opTile) {
+          activateOperationTile(nextRule, opTile);
+        }
 
-        const nextMoves = cur.moves + 1;
         let nextHazard = cur.hazardState && Hazards ? Hazards.cloneHazardState(cur.hazardState) : null;
         if (Hazards && nextHazard) {
           const outcome = Hazards.advanceTurn(
@@ -812,11 +941,15 @@
     isSubtractionValid,
     isMultiplicationValid,
     isAscending,
+    isOperationAnswerValid,
     isNumberValid,
     // Rule engine helpers
     getPenaltyConfig,
     getRuleMeta,
     getActiveRule,
+    getActiveChallenge,
+    getOpTileAt,
+    activateOperationTile,
     getStageInfo,
     getNewlyValidTiles,
     createRuleState,
