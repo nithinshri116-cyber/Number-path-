@@ -310,15 +310,31 @@
     }
 
     _evaluateCellMove(r, c, ctxInfo) {
-      const { wallSet, hazardState, ruleState, numberMap, goalUnlocked, level, nextTurn } = ctxInfo;
+      const { wallSet, hazardState, ruleState, numberMap, goalUnlocked, level, nextTurn, playerR, playerC } = ctxInfo;
       const key = r + "," + c;
       if (wallSet.has(key)) return { valid: false, reason: "wall" };
+      if (
+        playerR !== undefined &&
+        playerC !== undefined &&
+        NumberPath.Hazards.canLeaveRestrictedZone &&
+        !NumberPath.Hazards.canLeaveRestrictedZone(hazardState, playerR, playerC, r - playerR, c - playerC).ok
+      ) {
+        return { valid: false, reason: "restricted_zone" };
+      }
       if (NumberPath.Hazards.isTileBlocked(hazardState, r, c, nextTurn || 0).blocked) {
         return { valid: false, reason: "blocked" };
       }
       const numTile = numberMap.get(key);
       if (numTile && !NumberPath.Rules.canStepOnNumber(ruleState, numTile).ok) {
         return { valid: false, reason: "rule" };
+      }
+      const specialTile = NumberPath.Rules.getSpecialTileAt(level, r, c);
+      if (
+        specialTile &&
+        NumberPath.Rules.canActivateSpecialTile &&
+        !NumberPath.Rules.canActivateSpecialTile(ruleState, specialTile).ok
+      ) {
+        return { valid: false, reason: "checkpoint_order" };
       }
       if (level.goal.r === r && level.goal.c === c && !goalUnlocked) {
         return { valid: false, reason: "locked_exit" };
@@ -375,7 +391,9 @@
         numberMap,
         goalUnlocked,
         level,
-        nextTurn: player.moves + 1
+        nextTurn: player.moves + 1,
+        playerR: player.r,
+        playerC: player.c
       };
 
       // Render every rounded-square tile
@@ -395,6 +413,9 @@
           const spike = Hazards.getSpikeAt(hazardState, r, c);
           const gate = Hazards.getGateAt(hazardState, r, c);
           const sw = Hazards.getSwitchAt(hazardState, r, c);
+          const restrictedZone = Hazards.getRestrictedZoneAt
+            ? Hazards.getRestrictedZoneAt(hazardState, r, c)
+            : null;
           const isStart = level.start.r === r && level.start.c === c;
           const isExit = level.goal.r === r && level.goal.c === c;
           const numTile = numberMap.get(key);
@@ -735,6 +756,9 @@
           if (specialTile) {
             const stUsed = Rules.isSpecialTileUsed(ruleState, r, c);
             const stType = specialTile.type || "addition";
+            const stAllowed = Rules.canActivateSpecialTile
+              ? Rules.canActivateSpecialTile(ruleState, specialTile).ok
+              : true;
             ctx.save();
 
             if (!stUsed) {
@@ -784,19 +808,70 @@
 
             ctx.fillStyle = stUsed
               ? "#a7f3d0"
+              : !stAllowed
+              ? "#fde68a"
               : stType === "bonus"
               ? "#1e1b4b"
               : "#ffffff";
             ctx.font = "900 " + Math.floor(cellSize * 0.34) + "px sans-serif";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(specialTile.symbol || "★", center.x, center.y - 5);
+            const mainSymbol =
+              stType === "checkpoint" && specialTile.order !== undefined && !stUsed
+                ? "⚑" + specialTile.order
+                : specialTile.symbol || "★";
+            ctx.fillText(mainSymbol, center.x, center.y - 5);
 
             ctx.font = "800 " + Math.max(9, Math.floor(cellSize * 0.14)) + "px sans-serif";
+            const subLabel = stUsed
+              ? "DONE"
+              : !stAllowed && specialTile.order !== undefined
+              ? "WAIT ⚑" + ((ruleState.checkpointOrder || 0) + 1)
+              : specialTile.label || stType.toUpperCase();
             ctx.fillText(
-              stUsed ? "DONE" : specialTile.label || stType.toUpperCase(),
+              subLabel,
               center.x,
               pos.y + cellSize - Math.max(10, cellSize * 0.16)
+            );
+            ctx.restore();
+          }
+
+          // Restricted Movement Zone (One-Way Directional Exit Overlay)
+          if (restrictedZone) {
+            ctx.save();
+            ctx.strokeStyle = "rgba(251, 191, 36, 0.78)";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 4]);
+            drawRoundedRect(
+              ctx,
+              pos.x + 3,
+              pos.y + 3,
+              cellSize - 6,
+              cellSize - 10,
+              Math.max(5, tileRadius - 2)
+            );
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const pillW = Math.max(28, Math.floor(cellSize * 0.56));
+            const pillH = Math.max(14, Math.floor(cellSize * 0.22));
+            const pillX = pos.x + cellSize - pillW - 4;
+            const pillY = pos.y + 4;
+            ctx.fillStyle = "rgba(217, 119, 6, 0.94)";
+            drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 6);
+            ctx.fill();
+            ctx.strokeStyle = "#fef08a";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.fillStyle = "#fffbeb";
+            ctx.font = "900 " + Math.max(9, Math.floor(cellSize * 0.15)) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(
+              "ONLY " + restrictedZone.symbol,
+              pillX + pillW / 2,
+              pillY + pillH / 2 + 0.5
             );
             ctx.restore();
           }

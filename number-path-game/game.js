@@ -98,6 +98,20 @@
       this.board.computeMetrics(lvl);
       this.ui.hideOverlays();
       this._syncHUD();
+
+      if (
+        lvl.showInitialBriefing &&
+        !this.ui.isIntroVisible() &&
+        !this.ui.isMainMenuVisible()
+      ) {
+        this.ui.showRuleChange({
+          stageNumber: 1,
+          totalStages: this.ruleState.stages.length,
+          newRule: NumberPath.Rules.getActiveRule(this.ruleState),
+          challenge: NumberPath.Rules.getActiveChallenge(this.ruleState),
+          isInitial: true
+        });
+      }
     }
 
     restartLevel() {
@@ -171,6 +185,24 @@
         return;
       }
 
+      // 1b. Restricted Movement Zone exit check
+      if (NumberPath.Hazards.canLeaveRestrictedZone) {
+        const zoneCheck = NumberPath.Hazards.canLeaveRestrictedZone(
+          this.hazardState,
+          this.player.r,
+          this.player.c,
+          dr,
+          dc
+        );
+        if (!zoneCheck.ok) {
+          this.player.triggerBump(dr, dc);
+          this.board.triggerInvalidFlash(nr, nc);
+          this.audio.playInvalid();
+          this.ui.showToast(zoneCheck.reason, "warning");
+          return;
+        }
+      }
+
       // 2. Wall check
       if (this._isWall(nr, nc)) {
         this.player.triggerBump(dr, dc);
@@ -227,6 +259,23 @@
             ruleCheck.reason + " (-" + penalty.scorePenalty + " pts)",
             "error"
           );
+          return;
+        }
+      }
+
+      // 4b. Sequential Checkpoint order validation
+      const preSpecialTile = NumberPath.Rules.getSpecialTileAt(lvl, nr, nc);
+      if (preSpecialTile && NumberPath.Rules.canActivateSpecialTile) {
+        const stOrderCheck = NumberPath.Rules.canActivateSpecialTile(
+          this.ruleState,
+          preSpecialTile
+        );
+        if (!stOrderCheck.ok) {
+          this.player.triggerBump(dr, dc);
+          this.board.triggerInvalidFlash(nr, nc);
+          this.board.triggerErrorShake();
+          this.audio.playInvalid();
+          this.ui.showToast(stOrderCheck.reason, "warning");
           return;
         }
       }
@@ -374,6 +423,14 @@
           const newlyValid = NumberPath.Rules.getNewlyValidTiles(this.ruleState, lvl);
           this.board.triggerRuleChange(toPos, newlyValid);
           this.ui.pulseRuleBanner();
+          if (lvl.explainOnRuleChange) {
+            this.ui.showRuleChange({
+              stageNumber: specialActivated.stageNumber,
+              totalStages: specialActivated.totalStages,
+              newRule: specialActivated.newRule,
+              challenge: NumberPath.Rules.getActiveChallenge(this.ruleState)
+            });
+          }
         } else {
           this.audio.playCollect(4);
         }

@@ -495,7 +495,9 @@
 
     isIntroVisible() {
       return Boolean(
-        this.els.introScreen && !this.els.introScreen.classList.contains("hidden")
+        this.els.introScreen &&
+          !this.els.introScreen.classList.contains("hidden") &&
+          !this.els.introScreen.classList.contains("intro-leaving")
       );
     }
 
@@ -541,7 +543,18 @@
         this.els.boardRuleCue.textContent = activeChallenge
           ? "Solve: " + activeChallenge.left + " " + activeChallenge.op + " ? = " + activeChallenge.target
           : meta.cue || meta.description;
-        this.els.boardRuleNext.textContent = stageInfo.shiftByOpTile
+        const hasSeqCheckpoint =
+          Array.isArray(level.specialTiles) &&
+          level.specialTiles.some(
+            (st) =>
+              st.type === "checkpoint" &&
+              st.order !== undefined &&
+              st.targetStage !== undefined &&
+              !Rules.isSpecialTileUsed(ruleState, st.r, st.c)
+          );
+        this.els.boardRuleNext.textContent = hasSeqCheckpoint
+          ? "Next: Reach ⚑" + ((ruleState.checkpointOrder || 0) + 1)
+          : stageInfo.shiftByOpTile
           ? "Next: Step on ⚡ OP"
           : stageInfo.remainingToShift > 0
           ? "Shift in " + stageInfo.remainingToShift + (stageInfo.remainingToShift === 1 ? " tile" : " tiles")
@@ -639,15 +652,16 @@
       this.els.boardRuleBanner.classList.add("rule-banner-shift");
     }
 
-    showRuleChange({ stageNumber, totalStages, newRule, challenge }) {
+    showRuleChange({ stageNumber, totalStages, newRule, challenge, isInitial }) {
       const meta = NumberPath.Rules.getRuleMeta(newRule);
 
       // Animate banner shift
       this.pulseRuleBanner();
 
       if (this.els.overlayRuleChange) {
-        this.els.ruleChangeKicker.textContent =
-          "⚡ CHECKPOINT · STAGE " + stageNumber + " / " + totalStages;
+        this.els.ruleChangeKicker.textContent = isInitial
+          ? "📘 STAGE " + stageNumber + " / " + totalStages + " · SEQUENCE GUIDE"
+          : "⚡ CHECKPOINT · STAGE " + stageNumber + " / " + totalStages;
         this.els.ruleChangeTitle.textContent = challenge
           ? meta.label + " · Target = " + challenge.target
           : meta.label;

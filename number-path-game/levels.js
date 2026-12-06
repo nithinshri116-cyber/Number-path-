@@ -212,42 +212,52 @@
     },
     {
       id: 4,
-      name: "Fibonacci Shift",
-      subtitle: "Odd → Fibonacci → Ascending",
-      difficulty: "Hard",
+      name: "Sequence Matrix",
+      subtitle: "Prime → Fibonacci → Hidden Pattern",
+      difficulty: "Medium-Hard",
+      theme: "Number Sequences",
       rows: 6,
       cols: 6,
-      par: 14,
+      par: 10,
+      showInitialBriefing: true,
+      explainOnRuleChange: true,
+      safePathHighlight: false,
       start: { r: 5, c: 0 },
       goal: { r: 0, c: 5 },
-      rule: { mode: "ODD_NUMBERS" },
+      rule: { mode: "PRIME_NUMBERS" },
       ruleStages: [
-        { atCount: 0, rule: { mode: "ODD_NUMBERS" } },
-        { atCount: 3, rule: { mode: "FIBONACCI" } },
-        { atCount: 6, rule: { mode: "ASCENDING" } }
+        { atCount: null, rule: { mode: "PRIME_NUMBERS" } },
+        { atCount: null, rule: { mode: "FIBONACCI" } },
+        { atCount: null, rule: { mode: "NUMBER_PATTERN", base: 4, step: 4, hidden: true } }
+      ],
+      specialTiles: [
+        { r: 3, c: 1, type: "checkpoint", symbol: "⚑", label: "CHK 1", order: 1, targetStage: 1, bonusPoints: 50 },
+        { r: 2, c: 3, type: "checkpoint", symbol: "⚑", label: "CHK 2", order: 2, targetStage: 2, bonusPoints: 75 },
+        { r: 4, c: 3, type: "bonus", symbol: "★", label: "+250", bonusPoints: 250 }
       ],
       mistakePenalty: { scorePenalty: 75, movePenalty: 0, maxMistakes: 5 },
       walls: [
-        [0, 4], [1, 4], [2, 1], [3, 4], [4, 1], [4, 4], [5, 4]
+        [1, 0], [5, 4]
       ],
       numbers: mapNumbers([
-        [5, 1, 4], [5, 2, 9], [5, 3, 12],
-        [4, 0, 3], [4, 2, 11], [4, 3, 6],
-        [3, 0, 5], [3, 1, 13], [3, 2, 15], [3, 3, 10],
-        [2, 0, 7], [2, 2, 21], [2, 3, 34], [2, 5, 40],
-        [1, 0, 8], [1, 1, 14], [1, 2, 18], [1, 3, 29], [1, 5, 45],
-        [0, 1, 13], [0, 2, 21], [0, 3, 25]
+        [5, 1, 2], [5, 2, 5], [5, 3, 9], [5, 5, 15],
+        [4, 0, 3], [4, 1, 11], [4, 2, 7], [4, 4, 14], [4, 5, 18],
+        [3, 0, 7], [3, 2, 8], [3, 3, 6], [3, 4, 10], [3, 5, 22],
+        [2, 0, 15], [2, 1, 3], [2, 2, 5], [2, 4, 8], [2, 5, 14],
+        [1, 1, 9], [1, 2, 10], [1, 3, 4], [1, 4, 12], [1, 5, 16],
+        [0, 0, 21], [0, 1, 6], [0, 2, 18], [0, 3, 8], [0, 4, 20]
       ]),
       hazards: {
-        spikes: [
-          { r: 3, c: 2, period: 3, armedOn: 1 }
+        dangerZones: [
+          { r: 3, c: 2, period: 3, warningOn: 0, armedOn: 1 }
         ],
-        crumbles: [[1, 3]],
         sentinels: [
-          { path: [[4, 2], [3, 2], [2, 2], [1, 2]], index: 0, dir: 1 }
+          { path: [[1, 1], [1, 2], [2, 2], [2, 1]], index: 0, dir: 1, pattern: "loop" }
         ],
-        switches: [{ r: 0, c: 0, id: "A" }],
-        gates: [{ r: 2, c: 4, id: "A", open: false }]
+        restrictedZones: [
+          { r: 2, c: 4, dr: -1, dc: 0, symbol: "↑" },
+          { r: 0, c: 3, dr: 0, dc: 1, symbol: "→" }
+        ]
       }
     },
     {
@@ -258,13 +268,20 @@
       rows: 7,
       cols: 7,
       par: 12,
+      explainOnRuleChange: true,
+      safePathHighlight: false,
       start: { r: 6, c: 0 },
       goal: { r: 0, c: 6 },
       rule: { mode: "EVEN_NUMBERS" },
       ruleStages: [
-        { atCount: 0, rule: { mode: "EVEN_NUMBERS" } },
-        { atCount: 3, rule: { mode: "MULTIPLES_OF_3" } },
-        { atCount: 6, rule: { mode: "PRIME_NUMBERS" } }
+        { atCount: null, rule: { mode: "EVEN_NUMBERS" } },
+        { atCount: null, rule: { mode: "MULTIPLES_OF_3" } },
+        { atCount: null, rule: { mode: "PRIME_NUMBERS" } }
+      ],
+      specialTiles: [
+        { r: 4, c: 3, type: "checkpoint", symbol: "⚑", label: "CHK 1", order: 1, targetStage: 1, bonusPoints: 60 },
+        { r: 2, c: 3, type: "checkpoint", symbol: "⚑", label: "CHK 2", order: 2, targetStage: 2, bonusPoints: 90 },
+        { r: 4, c: 5, type: "bonus", symbol: "★", label: "+300", bonusPoints: 300 }
       ],
       mistakePenalty: { scorePenalty: 100, movePenalty: 0, maxMistakes: 5 },
       walls: [
@@ -274,25 +291,26 @@
       ],
       numbers: mapNumbers([
         [6, 1, 2], [6, 2, 4], [6, 3, 6], [6, 4, 9], [6, 5, 12], [6, 6, 8],
-        [5, 0, 5], [5, 3, 9], [5, 6, 15],
-        [4, 0, 7], [4, 1, 6], [4, 2, 11], [4, 3, 12], [4, 4, 14], [4, 5, 17], [4, 6, 19],
-        [3, 0, 10], [3, 2, 18], [3, 3, 15], [3, 4, 21], [3, 6, 23],
-        [2, 0, 13], [2, 1, 17], [2, 2, 19], [2, 4, 17], [2, 5, 19], [2, 6, 23],
+        [5, 0, 5], [5, 3, 8], [5, 6, 15],
+        [4, 0, 7], [4, 1, 6], [4, 2, 11], [4, 4, 14], [4, 6, 19],
+        [3, 0, 10], [3, 2, 18], [3, 3, 9], [3, 4, 21], [3, 6, 23],
+        [2, 0, 13], [2, 1, 17], [2, 2, 12], [2, 4, 17], [2, 5, 19], [2, 6, 23],
         [1, 0, 24], [1, 3, 29],
         [0, 0, 27], [0, 1, 31], [0, 2, 33], [0, 3, 37], [0, 4, 41], [0, 5, 43]
       ]),
       hazards: {
-        spikes: [
-          { r: 3, c: 2, period: 2, armedOn: 1 },
-          { r: 3, c: 4, period: 2, armedOn: 0 }
+        dangerZones: [
+          { r: 3, c: 2, period: 2, warningOn: 0, armedOn: 1 },
+          { r: 3, c: 4, period: 2, warningOn: 1, armedOn: 0 }
         ],
-        crumbles: [[4, 3], [2, 4], [0, 5]],
         sentinels: [
-          { path: [[2, 0], [2, 1], [2, 2], [2, 3]], index: 0, dir: 1 },
-          { path: [[4, 6], [4, 5], [4, 4], [4, 3]], index: 0, dir: 1 }
+          { path: [[2, 0], [2, 1], [2, 2], [2, 1]], index: 0, dir: 1, pattern: "pingpong" },
+          { path: [[4, 6], [5, 6], [4, 6]], index: 0, dir: 1, pattern: "pingpong" }
         ],
-        switches: [{ r: 2, c: 3, id: "A" }],
-        gates: [{ r: 1, c: 6, id: "A", open: false }]
+        restrictedZones: [
+          { r: 2, c: 4, dr: 0, dc: 1, symbol: "→" },
+          { r: 1, c: 6, dr: -1, dc: 0, symbol: "↑" }
+        ]
       }
     }
   ];

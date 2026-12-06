@@ -58,6 +58,16 @@
         c: g.c,
         id: g.id,
         open: Boolean(g.open)
+      })),
+      restrictedZones: (h.restrictedZones || []).map((rz) => ({
+        r: rz.r,
+        c: rz.c,
+        dr: rz.dr || 0,
+        dc: rz.dc || 0,
+        symbol:
+          rz.symbol ||
+          (rz.dr === -1 ? "↑" : rz.dr === 1 ? "↓" : rz.dc === -1 ? "←" : "→"),
+        label: rz.label || ""
       }))
     };
   }
@@ -77,7 +87,8 @@
         pattern: s.pattern
       })),
       switches: state.switches.map((sw) => ({ ...sw })),
-      gates: state.gates.map((g) => ({ ...g }))
+      gates: state.gates.map((g) => ({ ...g })),
+      restrictedZones: (state.restrictedZones || []).map((rz) => ({ ...rz }))
     };
   }
 
@@ -139,6 +150,23 @@
 
   function getSwitchAt(hazardState, r, c) {
     return hazardState.switches.find((sw) => sw.r === r && sw.c === c) || null;
+  }
+
+  function getRestrictedZoneAt(hazardState, r, c) {
+    if (!hazardState || !Array.isArray(hazardState.restrictedZones)) return null;
+    return hazardState.restrictedZones.find((rz) => rz.r === r && rz.c === c) || null;
+  }
+
+  function canLeaveRestrictedZone(hazardState, r, c, dr, dc) {
+    const zone = getRestrictedZoneAt(hazardState, r, c);
+    if (!zone) return { ok: true, reason: "" };
+    if (zone.dr === dr && zone.dc === dc) {
+      return { ok: true, reason: "" };
+    }
+    return {
+      ok: false,
+      reason: "Restricted Zone: Exit " + zone.symbol + " only!"
+    };
   }
 
   function isTileBlocked(hazardState, r, c, turn = 0) {
@@ -419,6 +447,8 @@
     getGateAt,
     getSpikeAt,
     getSwitchAt,
+    getRestrictedZoneAt,
+    canLeaveRestrictedZone,
     isTileBlocked,
     getNextSentinelStep,
     getWarningIndicators,

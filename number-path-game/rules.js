@@ -239,7 +239,30 @@
       case "NUMBER_PATTERN": {
         const pBase = (typeof rule === "object" && rule.base) || 4;
         const pStep = (typeof rule === "object" && rule.step) || 4;
+        const isHidden = !!(typeof rule === "object" && rule.hidden);
         const examples = [0, 1, 2, 3, 4].map((k) => pBase + k * pStep).join(", ");
+        const clue = [0, 1, 2].map((k) => pBase + k * pStep).join(", ") + ", ?, ?";
+        if (isHidden) {
+          return {
+            label: "HIDDEN PATTERN",
+            cue: "Clue: " + clue + " — find the next terms!",
+            badgeClass: "mode-target_sum",
+            explanation:
+              "Hidden sequence clue: " +
+              clue +
+              ". Each term increases by +" +
+              pStep +
+              " (" +
+              examples +
+              "...).",
+            description:
+              "Deduce the hidden pattern (" +
+              clue +
+              ") and walk on valid terms (" +
+              examples +
+              "...) to reach EXIT."
+          };
+        }
         return {
           label: "NUMBER PATTERN (+" + pStep + ")",
           cue: "Walk only on " + examples + "...",
@@ -358,6 +381,7 @@
       collectedKeys: [],
       scoredKeys: [],
       activatedOpKeys: [],
+      checkpointOrder: 0,
       discoveredInvalidKeys: []
     };
     return state;
@@ -386,6 +410,7 @@
       collectedKeys: state.collectedKeys.slice(),
       scoredKeys: state.scoredKeys.slice(),
       activatedOpKeys: state.activatedOpKeys.slice(),
+      checkpointOrder: state.checkpointOrder || 0,
       discoveredInvalidKeys: state.discoveredInvalidKeys.slice()
     };
   }
@@ -430,6 +455,23 @@
     return ruleState.activatedOpKeys.indexOf(tileKey(r, c)) !== -1;
   }
 
+  function canActivateSpecialTile(ruleState, specialTile) {
+    if (!specialTile) return { ok: true, reason: "" };
+    if (isSpecialTileUsed(ruleState, specialTile.r, specialTile.c)) {
+      return { ok: true, reason: "" };
+    }
+    if (specialTile.type === "checkpoint" && specialTile.order !== undefined) {
+      const expected = (ruleState.checkpointOrder || 0) + 1;
+      if (specialTile.order > expected) {
+        return {
+          ok: false,
+          reason: "Sequential Checkpoint: Activate ⚑" + expected + " before ⚑" + specialTile.order + "!"
+        };
+      }
+    }
+    return { ok: true, reason: "" };
+  }
+
   function activateOperationTile(ruleState, opTile) {
     return activateSpecialTile(ruleState, opTile);
   }
@@ -440,7 +482,14 @@
     if (ruleState.activatedOpKeys.indexOf(key) !== -1) {
       return { activated: false, ruleChanged: false };
     }
+    const check = canActivateSpecialTile(ruleState, specialTile);
+    if (!check.ok) {
+      return { activated: false, ruleChanged: false, reason: check.reason };
+    }
     ruleState.activatedOpKeys.push(key);
+    if (specialTile.type === "checkpoint" && specialTile.order !== undefined) {
+      ruleState.checkpointOrder = Math.max(ruleState.checkpointOrder || 0, specialTile.order);
+    }
 
     const type = specialTile.type || "addition";
     let ruleChanged = false;
@@ -495,7 +544,9 @@
       pointsAwarded = specialTile.bonusPoints !== undefined ? specialTile.bonusPoints : 50;
       ruleState.score += pointsAwarded;
       isCheckpoint = true;
-      effectText = "⚑ CHECKPOINT!";
+      effectText = specialTile.order !== undefined
+        ? "⚑ CHECKPOINT " + specialTile.order + "!"
+        : "⚑ CHECKPOINT!";
       color = "#2dd4bf";
     } else if (type === "addition") {
       pointsAwarded = 30;
@@ -886,6 +937,7 @@
         moves % 6,
         rState.stageIndex,
         rState.challengeIndex,
+        rState.checkpointOrder || 0,
         lastKey,
         collectedKey,
         rState.activatedOpKeys.join(";"),
@@ -921,6 +973,15 @@
         const nc = cur.c + dirs[i][1];
         if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
 
+        if (
+          Hazards &&
+          cur.hazardState &&
+          Hazards.canLeaveRestrictedZone &&
+          !Hazards.canLeaveRestrictedZone(cur.hazardState, cur.r, cur.c, dirs[i][0], dirs[i][1]).ok
+        ) {
+          continue;
+        }
+
         const key = nr + "," + nc;
         if (wallSet.has(key)) continue;
         const nextMoves = cur.moves + 1;
@@ -936,6 +997,7 @@
         }
         const opTile = getOpTileAt(level, nr, nc);
         if (opTile) {
+          if (!canActivateSpecialTile(nextRule, opTile).ok) continue;
           activateOperationTile(nextRule, opTile);
         }
 
@@ -1079,6 +1141,7 @@
     getOpTileAt,
     getSpecialTileAt,
     isSpecialTileUsed,
+    canActivateSpecialTile,
     activateOperationTile,
     activateSpecialTile,
     getStageInfo,
