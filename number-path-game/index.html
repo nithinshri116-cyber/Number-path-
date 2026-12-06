@@ -157,6 +157,16 @@
     <main class="game-layout">
       <!-- Canvas Arena -->
       <section class="canvas-stage" aria-label="Game Board">
+        <!-- Prominent Active Rule Banner Above Board -->
+        <div id="board-rule-banner" class="board-rule-banner" role="region" aria-label="Active Rule">
+          <div class="board-rule-main">
+            <span class="board-rule-kicker">RULE</span>
+            <strong id="board-rule-title" class="board-rule-title">EVEN NUMBERS</strong>
+            <span id="board-rule-cue" class="board-rule-cue">Walk only on 2, 4, 6, 8, 10...</span>
+          </div>
+          <span id="board-rule-penalty" class="board-rule-penalty">Mistake: −50 pts</span>
+        </div>
+
         <div class="canvas-frame">
           <canvas id="game-canvas" width="600" height="600"></canvas>
 

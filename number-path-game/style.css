@@ -210,14 +210,70 @@ kbd {
 /* Canvas Stage */
 .canvas-stage {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
+  gap: 10px;
   width: 100%;
+}
+
+.board-rule-banner {
+  width: min(100%, calc(100dvh - 196px), 580px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(24, 38, 72, 0.96) 0%, rgba(15, 24, 48, 0.96) 100%);
+  border: 2px solid rgba(56, 189, 248, 0.48);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 18px rgba(56, 189, 248, 0.14);
+  flex-wrap: wrap;
+}
+
+.board-rule-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.board-rule-kicker {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  color: #082f49;
+}
+
+.board-rule-title {
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #f8fafc;
+}
+
+.board-rule-cue {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #93c5fd;
+}
+
+.board-rule-penalty {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(251, 113, 133, 0.16);
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  color: #fecdd3;
 }
 
 .canvas-frame {
   position: relative;
-  width: min(100%, calc(100dvh - 122px), 620px);
+  width: min(100%, calc(100dvh - 196px), 580px);
   aspect-ratio: 1 / 1;
   background: linear-gradient(160deg, #0d1426 0%, #090e1c 100%);
   border: 2px solid rgba(56, 189, 248, 0.28);
@@ -796,6 +852,7 @@ kbd {
     align-items: start;
   }
 
+  .board-rule-banner,
   .canvas-frame {
     width: min(100%, 560px);
   }

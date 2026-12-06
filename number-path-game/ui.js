@@ -268,6 +268,10 @@
         menuToast: document.getElementById("menu-toast"),
         btnResetProgress: document.getElementById("btn-reset-progress"),
 
+        boardRuleTitle: document.getElementById("board-rule-title"),
+        boardRuleCue: document.getElementById("board-rule-cue"),
+        boardRulePenalty: document.getElementById("board-rule-penalty"),
+
         ruleBadge: document.getElementById("rule-badge"),
         ruleDescription: document.getElementById("rule-description"),
         ruleProgress: document.getElementById("rule-progress"),
@@ -503,6 +507,13 @@
       this.els.btnPrevLevel.disabled = levelIndex === 0;
       this.els.btnNextLevel.disabled =
         levelIndex >= totalLevels - 1 || !this.isLevelUnlocked(levelIndex + 1);
+
+      if (this.els.boardRuleTitle) {
+        this.els.boardRuleTitle.textContent = meta.label;
+        this.els.boardRuleCue.textContent = meta.cue || meta.description;
+        this.els.boardRulePenalty.textContent =
+          "Mistake: −" + ruleState.penaltyConfig.scorePenalty + " pts";
+      }
 
       this.els.ruleBadge.textContent = meta.label;
       this.els.ruleBadge.className = "rule-badge " + meta.badgeClass;

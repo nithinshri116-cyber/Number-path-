@@ -1,5 +1,5 @@
 /* ==========================================================================
-   rules.js — Mathematical Rule Engine, Live Scoring & Mistake Penalties
+   rules.js — Reusable Mathematical Rules, Scoring & Mistake Penalties
    ========================================================================== */
 (function (global) {
   "use strict";
@@ -15,13 +15,123 @@
     exitClearBonus: 500
   };
 
+  // ========================================================================
+  // Reusable Mathematical Rule Functions (each returns boolean validity)
+  // ========================================================================
+
+  function isEven(n) {
+    return Number.isInteger(n) && n % 2 === 0;
+  }
+
+  function isOdd(n) {
+    return Number.isInteger(n) && Math.abs(n) % 2 === 1;
+  }
+
+  function isMultipleOf(n, divisor) {
+    if (!Number.isInteger(n) || !Number.isInteger(divisor) || divisor === 0) return false;
+    return n % divisor === 0;
+  }
+
+  function isMultipleOf2(n) {
+    return isMultipleOf(n, 2);
+  }
+
+  function isMultipleOf3(n) {
+    return isMultipleOf(n, 3);
+  }
+
+  function isMultipleOf5(n) {
+    return isMultipleOf(n, 5);
+  }
+
   function isPrime(n) {
-    if (n < 2 || !Number.isInteger(n)) return false;
-    for (let d = 2; d * d <= n; d += 1) {
+    if (!Number.isInteger(n) || n < 2) return false;
+    if (n === 2) return true;
+    if (n % 2 === 0) return false;
+    for (let d = 3; d * d <= n; d += 2) {
       if (n % d === 0) return false;
     }
     return true;
   }
+
+  function isPerfectSquare(x) {
+    if (x < 0 || !Number.isInteger(x)) return false;
+    const root = Math.round(Math.sqrt(x));
+    return root * root === x;
+  }
+
+  function isFibonacci(n) {
+    if (!Number.isInteger(n) || n < 0) return false;
+    return isPerfectSquare(5 * n * n + 4) || isPerfectSquare(5 * n * n - 4);
+  }
+
+  function isAdditionValid(value, prevValue, step = 1) {
+    if (!Number.isFinite(value)) return false;
+    if (prevValue === -Infinity || prevValue === null || prevValue === undefined) return true;
+    return value === prevValue + step;
+  }
+
+  function isSubtractionValid(value, prevValue, step = 1) {
+    if (!Number.isFinite(value)) return false;
+    if (prevValue === -Infinity || prevValue === null || prevValue === undefined) return true;
+    return value === prevValue - step;
+  }
+
+  function isMultiplicationValid(value, prevValue, factor = 2) {
+    if (!Number.isFinite(value)) return false;
+    if (prevValue === -Infinity || prevValue === null || prevValue === undefined) return true;
+    return value === prevValue * factor;
+  }
+
+  function isAscending(value, prevValue) {
+    if (!Number.isFinite(value)) return false;
+    if (prevValue === -Infinity || prevValue === null || prevValue === undefined) return true;
+    return value > prevValue;
+  }
+
+  /**
+   * Unified boolean rule evaluator for any rule descriptor and number value.
+   */
+  function isNumberValid(rule, value, context = {}) {
+    const mode = typeof rule === "string" ? rule : rule.mode;
+    const divisor = (typeof rule === "object" && rule.divisor) || context.divisor || 3;
+    const step = (typeof rule === "object" && rule.step) || context.step || 2;
+    const factor = (typeof rule === "object" && rule.factor) || context.factor || 2;
+    const prevValue = context.lastValue !== undefined ? context.lastValue : -Infinity;
+
+    switch (mode) {
+      case "EVEN_NUMBERS":
+        return isEven(value);
+      case "ODD_NUMBERS":
+        return isOdd(value);
+      case "MULTIPLES_OF_2":
+        return isMultipleOf2(value);
+      case "MULTIPLES_OF_3":
+        return isMultipleOf3(value);
+      case "MULTIPLES_OF_5":
+        return isMultipleOf5(value);
+      case "MULTIPLES":
+        return isMultipleOf(value, divisor);
+      case "PRIME_NUMBERS":
+        return isPrime(value);
+      case "FIBONACCI":
+        return isFibonacci(value);
+      case "ADDITION":
+        return isAdditionValid(value, prevValue, step);
+      case "SUBTRACTION":
+        return isSubtractionValid(value, prevValue, step);
+      case "MULTIPLICATION":
+        return isMultiplicationValid(value, prevValue, factor);
+      case "ASCENDING":
+        return isAscending(value, prevValue);
+      default:
+        return true;
+    }
+  }
+
+  // ========================================================================
+  // Rule Metadata & State Management
+  // ========================================================================
 
   function getPenaltyConfig(level) {
     return Object.assign({}, DEFAULT_PENALTY_CONFIG, (level && level.mistakePenalty) || {});
@@ -29,24 +139,50 @@
 
   function getRuleMeta(rule) {
     const mode = typeof rule === "string" ? rule : rule.mode;
-    const divisor = typeof rule === "object" && rule.divisor ? rule.divisor : 3;
+    const divisor = (typeof rule === "object" && rule.divisor) || 3;
+    const step = (typeof rule === "object" && rule.step) || 2;
+    const factor = (typeof rule === "object" && rule.factor) || 2;
 
     switch (mode) {
       case "EVEN_NUMBERS":
         return {
           label: "EVEN NUMBERS",
+          cue: "Walk only on 2, 4, 6, 8, 10...",
           badgeClass: "mode-sequence",
           description: "Walk only on even numbers (2, 4, 6, 8, 10...) to reach EXIT."
         };
       case "ODD_NUMBERS":
         return {
           label: "ODD NUMBERS",
+          cue: "Walk only on 1, 3, 5, 7, 9...",
           badgeClass: "mode-parity",
           description: "Walk only on odd numbers (1, 3, 5, 7, 9...) to reach EXIT."
+        };
+      case "MULTIPLES_OF_2":
+        return {
+          label: "MULTIPLES OF 2",
+          cue: "Walk only on 2, 4, 6, 8, 10...",
+          badgeClass: "mode-sequence",
+          description: "Walk only on multiples of 2 to reach EXIT."
+        };
+      case "MULTIPLES_OF_3":
+        return {
+          label: "MULTIPLES OF 3",
+          cue: "Walk only on 3, 6, 9, 12, 15...",
+          badgeClass: "mode-target_sum",
+          description: "Walk only on multiples of 3 (3, 6, 9, 12...) to reach EXIT."
+        };
+      case "MULTIPLES_OF_5":
+        return {
+          label: "MULTIPLES OF 5",
+          cue: "Walk only on 5, 10, 15, 20, 25...",
+          badgeClass: "mode-target_sum",
+          description: "Walk only on multiples of 5 (5, 10, 15, 20...) to reach EXIT."
         };
       case "MULTIPLES":
         return {
           label: "MULTIPLES OF " + divisor,
+          cue: "Walk only on " + divisor + ", " + divisor * 2 + ", " + divisor * 3 + "...",
           badgeClass: "mode-target_sum",
           description:
             "Walk only on multiples of " +
@@ -59,21 +195,52 @@
             divisor * 3 +
             "...) to reach EXIT."
         };
-      case "ASCENDING":
-        return {
-          label: "ASCENDING ORDER",
-          badgeClass: "mode-ascending",
-          description: "Each number you step on must be strictly greater than the previous number."
-        };
       case "PRIME_NUMBERS":
         return {
           label: "PRIME NUMBERS",
+          cue: "Walk only on 2, 3, 5, 7, 11, 13...",
           badgeClass: "mode-parity",
           description: "Walk only on prime numbers (2, 3, 5, 7, 11, 13...) to reach EXIT."
+        };
+      case "FIBONACCI":
+        return {
+          label: "FIBONACCI NUMBERS",
+          cue: "Walk only on 1, 2, 3, 5, 8, 13, 21...",
+          badgeClass: "mode-ascending",
+          description: "Walk only on Fibonacci numbers (1, 2, 3, 5, 8, 13, 21...) to reach EXIT."
+        };
+      case "ADDITION":
+        return {
+          label: "ADD +" + step + " RULE",
+          cue: "Each number must equal previous + " + step,
+          badgeClass: "mode-sequence",
+          description: "Step on numbers increasing by +" + step + " at every numbered tile."
+        };
+      case "SUBTRACTION":
+        return {
+          label: "SUBTRACT −" + step + " RULE",
+          cue: "Each number must equal previous − " + step,
+          badgeClass: "mode-target_sum",
+          description: "Step on numbers decreasing by −" + step + " at every numbered tile."
+        };
+      case "MULTIPLICATION":
+        return {
+          label: "MULTIPLY ×" + factor + " RULE",
+          cue: "Each number must equal previous × " + factor,
+          badgeClass: "mode-ascending",
+          description: "Step on numbers multiplied by ×" + factor + " at every numbered tile."
+        };
+      case "ASCENDING":
+        return {
+          label: "ASCENDING ORDER",
+          cue: "Each number must be greater than the last",
+          badgeClass: "mode-ascending",
+          description: "Each number you step on must be strictly greater than the previous number."
         };
       default:
         return {
           label: "NUMBER RULE",
+          cue: "Follow the active rule to EXIT",
           badgeClass: "mode-sequence",
           description: "Follow the mathematical rule to reach EXIT."
         };
@@ -86,6 +253,8 @@
     return {
       mode: rule.mode,
       divisor: rule.divisor || 3,
+      step: rule.step || 2,
+      factor: rule.factor || 2,
       lastValue: -Infinity,
       score: 0,
       mistakes: 0,
@@ -100,6 +269,8 @@
     return {
       mode: state.mode,
       divisor: state.divisor,
+      step: state.step,
+      factor: state.factor,
       lastValue: state.lastValue,
       score: state.score,
       mistakes: state.mistakes,
@@ -122,47 +293,48 @@
     return ruleState.discoveredInvalidKeys.indexOf(tileKey(r, c)) !== -1;
   }
 
+  function getInvalidReason(ruleState, val) {
+    switch (ruleState.mode) {
+      case "EVEN_NUMBERS":
+        return val + " is not an Even number!";
+      case "ODD_NUMBERS":
+        return val + " is not an Odd number!";
+      case "MULTIPLES_OF_2":
+        return val + " is not a multiple of 2!";
+      case "MULTIPLES_OF_3":
+        return val + " is not a multiple of 3!";
+      case "MULTIPLES_OF_5":
+        return val + " is not a multiple of 5!";
+      case "MULTIPLES":
+        return val + " is not a multiple of " + ruleState.divisor + "!";
+      case "PRIME_NUMBERS":
+        return val + " is not a Prime number!";
+      case "FIBONACCI":
+        return val + " is not a Fibonacci number!";
+      case "ADDITION":
+        return "Need " + (ruleState.lastValue + ruleState.step) + " (+" + ruleState.step + ")!";
+      case "SUBTRACTION":
+        return "Need " + (ruleState.lastValue - ruleState.step) + " (−" + ruleState.step + ")!";
+      case "MULTIPLICATION":
+        return "Need " + (ruleState.lastValue * ruleState.factor) + " (×" + ruleState.factor + ")!";
+      case "ASCENDING":
+        return val + " must be greater than " + ruleState.lastValue + "!";
+      default:
+        return val + " violates the active rule!";
+    }
+  }
+
   function canStepOnNumber(ruleState, numberTile) {
     if (!numberTile) return { ok: true };
     if (isCollected(ruleState, numberTile.r, numberTile.c)) {
       return { ok: true };
     }
 
-    const val = numberTile.value;
-    switch (ruleState.mode) {
-      case "EVEN_NUMBERS":
-        if (Math.abs(val) % 2 !== 0) {
-          return { ok: false, reason: val + " is not an Even number!" };
-        }
-        return { ok: true };
-
-      case "ODD_NUMBERS":
-        if (Math.abs(val) % 2 !== 1) {
-          return { ok: false, reason: val + " is not an Odd number!" };
-        }
-        return { ok: true };
-
-      case "MULTIPLES":
-        if (val % ruleState.divisor !== 0) {
-          return { ok: false, reason: val + " is not a multiple of " + ruleState.divisor + "!" };
-        }
-        return { ok: true };
-
-      case "ASCENDING":
-        if (val <= ruleState.lastValue) {
-          return { ok: false, reason: val + " must be greater than " + ruleState.lastValue + "!" };
-        }
-        return { ok: true };
-
-      case "PRIME_NUMBERS":
-        if (!isPrime(val)) {
-          return { ok: false, reason: val + " is not a Prime number!" };
-        }
-        return { ok: true };
-
-      default:
-        return { ok: true };
+    const valid = isNumberValid(ruleState, numberTile.value, ruleState);
+    if (!valid) {
+      return { ok: false, reason: getInvalidReason(ruleState, numberTile.value) };
     }
+    return { ok: true };
   }
 
   function applyNumberTile(ruleState, numberTile) {
@@ -173,7 +345,12 @@
     }
 
     ruleState.collectedKeys.push(key);
-    if (ruleState.mode === "ASCENDING") {
+    if (
+      ruleState.mode === "ASCENDING" ||
+      ruleState.mode === "ADDITION" ||
+      ruleState.mode === "SUBTRACTION" ||
+      ruleState.mode === "MULTIPLICATION"
+    ) {
       ruleState.lastValue = numberTile.value;
     }
 
@@ -226,14 +403,34 @@
         return "Valid: 2, 4, 6, 8, 10... → EXIT";
       case "ODD_NUMBERS":
         return "Valid: 1, 3, 5, 7, 9... → EXIT";
+      case "MULTIPLES_OF_2":
+        return "Valid: Multiples of 2 → EXIT";
+      case "MULTIPLES_OF_3":
+        return "Valid: Multiples of 3 → EXIT";
+      case "MULTIPLES_OF_5":
+        return "Valid: Multiples of 5 → EXIT";
       case "MULTIPLES":
         return "Valid: Multiples of " + ruleState.divisor + " → EXIT";
+      case "PRIME_NUMBERS":
+        return "Valid: 2, 3, 5, 7, 11... → EXIT";
+      case "FIBONACCI":
+        return "Valid: 1, 2, 3, 5, 8, 13... → EXIT";
+      case "ADDITION":
+        return ruleState.lastValue === -Infinity
+          ? "Pick start number (+" + ruleState.step + ")"
+          : "Next: " + (ruleState.lastValue + ruleState.step);
+      case "SUBTRACTION":
+        return ruleState.lastValue === -Infinity
+          ? "Pick start number (−" + ruleState.step + ")"
+          : "Next: " + (ruleState.lastValue - ruleState.step);
+      case "MULTIPLICATION":
+        return ruleState.lastValue === -Infinity
+          ? "Pick start number (×" + ruleState.factor + ")"
+          : "Next: " + (ruleState.lastValue * ruleState.factor);
       case "ASCENDING":
         return ruleState.lastValue === -Infinity
           ? "Pick any starting number → EXIT"
           : "Last: " + ruleState.lastValue + " (Next > " + ruleState.lastValue + ")";
-      case "PRIME_NUMBERS":
-        return "Valid: 2, 3, 5, 7, 11... → EXIT";
       default:
         return "Reach EXIT";
     }
@@ -245,9 +442,23 @@
 
   NumberPath.Rules = {
     DEFAULT_PENALTY_CONFIG,
+    // Reusable mathematical rule functions
+    isEven,
+    isOdd,
+    isMultipleOf,
+    isMultipleOf2,
+    isMultipleOf3,
+    isMultipleOf5,
+    isPrime,
+    isFibonacci,
+    isAdditionValid,
+    isSubtractionValid,
+    isMultiplicationValid,
+    isAscending,
+    isNumberValid,
+    // Rule engine helpers
     getPenaltyConfig,
     getRuleMeta,
-    isPrime,
     createRuleState,
     cloneRuleState,
     isCollected,

@@ -163,8 +163,32 @@
         if (!ruleCheck.ok) {
           this.player.triggerBump(dr, dc);
           this.board.triggerInvalidFlash(nr, nc);
+          this.board.triggerErrorShake();
           this.audio.playInvalid();
-          this.ui.showToast(ruleCheck.reason, "warning");
+
+          const penalty = NumberPath.Rules.applyMistakePenalty(this.ruleState, nr, nc);
+          this.board.spawnFloatingText(nr, nc, "-" + penalty.scorePenalty, "#fb7185");
+          this._syncHUD();
+
+          if (penalty.exceeded) {
+            this.status = "defeat";
+            this.audio.playHazardHit();
+            this.ui.showDefeat(
+              ruleCheck.reason +
+                " Max mistakes reached (" +
+                penalty.mistakes +
+                "/" +
+                penalty.maxMistakes +
+                ").",
+              this.history.length > 0
+            );
+            return;
+          }
+
+          this.ui.showToast(
+            ruleCheck.reason + " (-" + penalty.scorePenalty + " pts)",
+            "error"
+          );
           return;
         }
       }
@@ -174,8 +198,9 @@
       if (isGoal && !NumberPath.Rules.isGoalUnlocked(this.ruleState)) {
         this.player.triggerBump(dr, dc);
         this.board.triggerInvalidFlash(nr, nc);
+        this.board.triggerErrorShake();
         this.audio.playInvalid();
-        this.ui.showToast(NumberPath.Rules.getGoalBlockedReason(this.ruleState), "warning");
+        this.ui.showToast("Unlock EXIT first!", "warning");
         return;
       }
 
@@ -186,23 +211,23 @@
       const toPos = { r: nr, c: nc };
       this.player.moveTo(nr, nc);
 
-      // Apply number collection
+      // Apply number collection & live score updates
       let collectedNow = false;
       if (numTile) {
-        collectedNow = NumberPath.Rules.applyNumberTile(this.ruleState, numTile);
+        const outcome = NumberPath.Rules.applyNumberTile(this.ruleState, numTile);
+        collectedNow = outcome.newlyCollected;
         if (collectedNow) {
           const combo = this.ruleState.collectedKeys.length - 1;
           this.audio.playCollect(combo);
-          this.board.spawnBurst(nr, nc, "#38bdf8", 14);
-          this.board.spawnFloatingText(
-            nr,
-            nc,
-            NumberPath.Rules.formatTileValue(this.ruleState.mode, numTile.value),
-            "#38bdf8"
-          );
-          if (NumberPath.Rules.isGoalUnlocked(this.ruleState)) {
-            this.ui.showToast("EXIT Tile Unlocked!", "success");
+          this.board.spawnBurst(nr, nc, "#34d399", 14);
+          if (outcome.pointsAwarded > 0) {
+            this.board.spawnFloatingText(nr, nc, "+" + outcome.pointsAwarded, "#34d399");
           }
+        }
+      } else if (!isGoal) {
+        const safePts = NumberPath.Rules.applySafeTileScore(this.ruleState, nr, nc);
+        if (safePts > 0) {
+          this.board.spawnFloatingText(nr, nc, "+" + safePts, "#7dd3fc");
         }
       }
 
@@ -217,6 +242,7 @@
       if (hazardOutcome.hit) {
         this.status = "defeat";
         this.audio.playHazardHit();
+        this.board.triggerErrorShake();
         this.board.spawnBurst(nr, nc, "#fb7185", 20);
         this._syncHUD();
         this.ui.showDefeat(hazardOutcome.reason, this.history.length > 0);
@@ -239,7 +265,7 @@
         this.status = "victory";
         this.audio.playWin();
         this.board.spawnBurst(nr, nc, "#34d399", 26);
-        const { stars, score } = this.ui.recordWin(lvl, this.player.moves);
+        const { stars, score } = this.ui.recordWin(lvl, this.player.moves, this.ruleState);
         this._syncHUD();
         this.ui.showVictory({
           stars,
