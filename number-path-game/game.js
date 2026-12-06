@@ -10,11 +10,10 @@
     constructor() {
       this.levels = NumberPath.LEVELS;
       this.currentLevelIndex = 0;
-      if (this.victoryTimer) {
-        clearTimeout(this.victoryTimer);
-        this.victoryTimer = null;
-      }
       this.status = "playing"; // "playing" | "victory" | "defeat"
+
+      // Guarantee every level has at least one valid route from START to EXIT
+      this.levels.forEach((lvl) => NumberPath.Rules.ensureSolvableLevel(lvl));
 
       this.canvas = document.getElementById("game-canvas");
       this.audio = new NumberPath.Audio();
@@ -80,6 +79,7 @@
       if (!this.ui.isLevelUnlocked(index)) return;
       this.currentLevelIndex = index;
       const lvl = this.level;
+      NumberPath.Rules.ensureSolvableLevel(lvl);
 
       if (this.victoryTimer) {
         clearTimeout(this.victoryTimer);

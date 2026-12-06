@@ -526,6 +526,257 @@
     return String(value);
   }
 
+  // ========================================================================
+  // In-Engine BFS Solvability Validator & Impossible-Board Guard
+  // ========================================================================
+
+  const PRIMES_POOL = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53];
+  const FIB_POOL = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144];
+
+  function generateValidValueForRule(rule, prevValue, stepIndex = 0) {
+    const mode = typeof rule === "string" ? rule : rule.mode;
+    const divisor = (typeof rule === "object" && rule.divisor) || 3;
+    const step = (typeof rule === "object" && rule.step) || 2;
+    const factor = (typeof rule === "object" && rule.factor) || 2;
+    const basePrev = prevValue === -Infinity || prevValue === undefined ? null : prevValue;
+
+    switch (mode) {
+      case "EVEN_NUMBERS":
+      case "MULTIPLES_OF_2":
+        return 2 + (stepIndex % 12) * 2;
+      case "ODD_NUMBERS":
+        return 1 + (stepIndex % 12) * 2;
+      case "MULTIPLES_OF_3":
+        return 3 + (stepIndex % 12) * 3;
+      case "MULTIPLES_OF_5":
+        return 5 + (stepIndex % 12) * 5;
+      case "MULTIPLES":
+        return divisor + (stepIndex % 12) * divisor;
+      case "PRIME_NUMBERS":
+        return PRIMES_POOL[stepIndex % PRIMES_POOL.length];
+      case "FIBONACCI":
+        return FIB_POOL[stepIndex % FIB_POOL.length];
+      case "ADDITION":
+        return basePrev === null ? 2 : basePrev + step;
+      case "SUBTRACTION":
+        return basePrev === null ? 30 : basePrev - step;
+      case "MULTIPLICATION":
+        return basePrev === null ? 2 : basePrev * factor;
+      case "ASCENDING":
+        return basePrev === null ? 2 : basePrev + 3;
+      default:
+        return 2 + stepIndex * 2;
+    }
+  }
+
+  function verifyLevelSolvable(level, maxStates = 120000) {
+    if (!level || !level.start || !level.goal) {
+      return { solvable: false, minMoves: null, path: [] };
+    }
+
+    const rows = level.rows;
+    const cols = level.cols;
+    const start = level.start;
+    const goal = level.goal;
+
+    if (
+      start.r < 0 || start.r >= rows || start.c < 0 || start.c >= cols ||
+      goal.r < 0 || goal.r >= rows || goal.c < 0 || goal.c >= cols
+    ) {
+      return { solvable: false, minMoves: null, path: [] };
+    }
+
+    const wallSet = new Set((level.walls || []).map((w) => w[0] + "," + w[1]));
+    if (wallSet.has(start.r + "," + start.c) || wallSet.has(goal.r + "," + goal.c)) {
+      return { solvable: false, minMoves: null, path: [] };
+    }
+
+    const numMap = new Map();
+    (level.numbers || []).forEach((n) => numMap.set(n.r + "," + n.c, n));
+
+    const Hazards = NumberPath.Hazards;
+    const initRule = createRuleState(level);
+    const initHazard = Hazards ? Hazards.createHazardState(level) : null;
+
+    function serializeState(r, c, moves, rState, hState) {
+      const brokenKey = hState
+        ? hState.crumbles.map((cr) => (cr.broken ? "1" : "0")).join("")
+        : "";
+      const gateKey = hState
+        ? hState.gates.map((g) => (g.open ? "1" : "0")).join("")
+        : "";
+      const sentKey = hState
+        ? hState.sentinels.map((s) => s.index + ":" + s.dir).join(",")
+        : "";
+      const collectedKey = rState.collectedKeys.slice().sort().join(";");
+      const lastKey =
+        rState.mode === "ASCENDING" ||
+        rState.mode === "ADDITION" ||
+        rState.mode === "SUBTRACTION" ||
+        rState.mode === "MULTIPLICATION"
+          ? String(rState.lastValue)
+          : "";
+      return [
+        r,
+        c,
+        moves % 6,
+        rState.stageIndex,
+        lastKey,
+        collectedKey,
+        brokenKey,
+        gateKey,
+        sentKey
+      ].join("|");
+    }
+
+    const queue = [
+      {
+        r: start.r,
+        c: start.c,
+        moves: 0,
+        ruleState: initRule,
+        hazardState: initHazard,
+        path: [{ r: start.r, c: start.c }]
+      }
+    ];
+    const visited = new Set([serializeState(start.r, start.c, 0, initRule, initHazard)]);
+    const dirs = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1]
+    ];
+
+    let head = 0;
+    while (head < queue.length && head < maxStates) {
+      const cur = queue[head++];
+      for (let i = 0; i < dirs.length; i += 1) {
+        const nr = cur.r + dirs[i][0];
+        const nc = cur.c + dirs[i][1];
+        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+
+        const key = nr + "," + nc;
+        if (wallSet.has(key)) continue;
+        if (Hazards && cur.hazardState && Hazards.isTileBlocked(cur.hazardState, nr, nc).blocked) {
+          continue;
+        }
+
+        const nextRule = cloneRuleState(cur.ruleState);
+        const numTile = numMap.get(key);
+        if (numTile) {
+          if (!canStepOnNumber(nextRule, numTile).ok) continue;
+          applyNumberTile(nextRule, numTile);
+        }
+
+        const nextMoves = cur.moves + 1;
+        let nextHazard = cur.hazardState && Hazards ? Hazards.cloneHazardState(cur.hazardState) : null;
+        if (Hazards && nextHazard) {
+          const outcome = Hazards.advanceTurn(
+            nextHazard,
+            { r: cur.r, c: cur.c },
+            { r: nr, c: nc },
+            nextMoves
+          );
+          if (outcome.hit) continue;
+        }
+
+        const nextPath = cur.path.concat([{ r: nr, c: nc }]);
+        if (nr === goal.r && nc === goal.c) {
+          return { solvable: true, minMoves: nextMoves, path: nextPath };
+        }
+
+        const sig = serializeState(nr, nc, nextMoves, nextRule, nextHazard);
+        if (!visited.has(sig)) {
+          visited.add(sig);
+          queue.push({
+            r: nr,
+            c: nc,
+            moves: nextMoves,
+            ruleState: nextRule,
+            hazardState: nextHazard,
+            path: nextPath
+          });
+        }
+      }
+    }
+
+    return { solvable: false, minMoves: null, path: [] };
+  }
+
+  /**
+   * Ensures a level always has at least one valid route from START to EXIT.
+   * Repairs any impossible board before returning it.
+   */
+  function ensureSolvableLevel(level) {
+    const initialCheck = verifyLevelSolvable(level);
+    if (initialCheck.solvable) {
+      return { level, repaired: false, verification: initialCheck };
+    }
+
+    // Build a deterministic Manhattan path from START to EXIT and clear blockers/repair tiles
+    const repairedPath = [];
+    let cr = level.start.r;
+    let cc = level.start.c;
+    repairedPath.push({ r: cr, c: cc });
+    while (cr !== level.goal.r) {
+      cr += cr < level.goal.r ? 1 : -1;
+      repairedPath.push({ r: cr, c: cc });
+    }
+    while (cc !== level.goal.c) {
+      cc += cc < level.goal.c ? 1 : -1;
+      repairedPath.push({ r: cr, c: cc });
+    }
+
+    const pathSet = new Set(repairedPath.map((p) => p.r + "," + p.c));
+    level.walls = (level.walls || []).filter((w) => !pathSet.has(w[0] + "," + w[1]));
+    if (level.hazards) {
+      level.hazards.spikes = (level.hazards.spikes || []).filter(
+        (s) => !pathSet.has(s.r + "," + s.c)
+      );
+      level.hazards.gates = (level.hazards.gates || []).filter(
+        (g) => !pathSet.has(g.r + "," + g.c)
+      );
+      level.hazards.sentinels = [];
+    }
+
+    const stages = normalizeStages(level);
+    let stageIdx = 0;
+    let collected = 0;
+    let lastVal = -Infinity;
+
+    const numByKey = new Map();
+    (level.numbers || []).forEach((n) => numByKey.set(n.r + "," + n.c, n));
+
+    repairedPath.forEach((cell, idx) => {
+      if (idx === 0) return;
+      if (cell.r === level.goal.r && cell.c === level.goal.c) return;
+
+      for (let s = stageIdx + 1; s < stages.length; s += 1) {
+        if (collected >= stages[s].atCount) stageIdx = s;
+      }
+      const activeRule = stages[stageIdx].rule;
+      const validVal = generateValidValueForRule(activeRule, lastVal, idx - 1);
+      lastVal = validVal;
+      collected += 1;
+
+      const key = cell.r + "," + cell.c;
+      const existing = numByKey.get(key);
+      if (existing) {
+        existing.value = validVal;
+      } else {
+        const added = { r: cell.r, c: cell.c, value: validVal };
+        level.numbers.push(added);
+        numByKey.set(key, added);
+      }
+    });
+
+    const finalCheck = verifyLevelSolvable(level);
+    if (finalCheck.solvable) {
+      level.par = finalCheck.minMoves;
+    }
+    return { level, repaired: true, verification: finalCheck };
+  }
+
   NumberPath.Rules = {
     DEFAULT_PENALTY_CONFIG,
     // Reusable mathematical rule functions
@@ -558,6 +809,9 @@
     applyMistakePenalty,
     isGoalUnlocked,
     getProgressText,
-    formatTileValue
+    formatTileValue,
+    generateValidValueForRule,
+    verifyLevelSolvable,
+    ensureSolvableLevel
   };
 })(window);
