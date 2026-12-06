@@ -1,5 +1,5 @@
 /* ==========================================================================
-   board.js — HTML5 Canvas Grid Renderer, Animations & Particle Effects
+   board.js — Responsive 2D Grid Renderer, Tile States & Particle Effects
    ========================================================================== */
 (function (global) {
   "use strict";
@@ -17,6 +17,72 @@
     ctx.closePath();
   }
 
+  function drawBevelTile(ctx, x, y, size, radius, colors) {
+    const lip = Math.max(3, Math.floor(size * 0.075));
+    const faceH = size - lip;
+
+    // 2D bottom bevel lip
+    drawRoundedRect(ctx, x, y + lip, size, faceH, radius);
+    ctx.fillStyle = colors.lip;
+    ctx.fill();
+
+    // Main colorful tile face
+    const grad = ctx.createLinearGradient(0, y, 0, y + faceH);
+    grad.addColorStop(0, colors.top);
+    grad.addColorStop(1, colors.bottom);
+    drawRoundedRect(ctx, x, y, size, faceH, radius);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Subtle top gloss highlight
+    drawRoundedRect(ctx, x + 4, y + 3, size - 8, Math.max(6, faceH * 0.28), Math.max(4, radius - 3));
+    ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.fill();
+
+    // Crisp outer border
+    drawRoundedRect(ctx, x, y, size, faceH, radius);
+    ctx.strokeStyle = colors.border;
+    ctx.lineWidth = colors.borderWidth || 1.5;
+    ctx.stroke();
+  }
+
+  function drawCornerReticle(ctx, x, y, size, color, lineWidth) {
+    const arm = Math.max(7, size * 0.2);
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = "round";
+
+    // Top-left
+    ctx.beginPath();
+    ctx.moveTo(x, y + arm);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + arm, y);
+    ctx.stroke();
+
+    // Top-right
+    ctx.beginPath();
+    ctx.moveTo(x + size - arm, y);
+    ctx.lineTo(x + size, y);
+    ctx.lineTo(x + size, y + arm);
+    ctx.stroke();
+
+    // Bottom-left
+    ctx.beginPath();
+    ctx.moveTo(x, y + size - arm);
+    ctx.lineTo(x, y + size);
+    ctx.lineTo(x + arm, y + size);
+    ctx.stroke();
+
+    // Bottom-right
+    ctx.beginPath();
+    ctx.moveTo(x + size - arm, y + size);
+    ctx.lineTo(x + size, y + size);
+    ctx.lineTo(x + size, y + size - arm);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   class Board {
     constructor(canvas) {
       this.canvas = canvas;
@@ -24,11 +90,16 @@
       this.logicalSize = 600;
       this.dpr = 1;
       this.hoverCell = null;
+      this.invalidFlashes = [];
       this.particles = [];
       this.floatingTexts = [];
       this.metrics = null;
 
       this.resize();
+      if (typeof global.ResizeObserver === "function") {
+        this._observer = new global.ResizeObserver(() => this.resize());
+        this._observer.observe(this.canvas);
+      }
     }
 
     resize() {
@@ -42,8 +113,8 @@
     }
 
     computeMetrics(level) {
-      const pad = 16;
-      const gap = Math.max(5, Math.floor(this.logicalSize * 0.012));
+      const pad = Math.max(10, Math.floor(this.logicalSize * 0.025));
+      const gap = Math.max(5, Math.floor(this.logicalSize * 0.014));
       const maxDim = Math.max(level.rows, level.cols);
       const usable = this.logicalSize - pad * 2 - gap * (maxDim - 1);
       const cellSize = Math.floor(usable / maxDim);
@@ -90,8 +161,8 @@
 
       if (r < 0 || r >= rows || c < 0 || c >= cols) return null;
 
-      const localX = (x - offsetX) - c * step;
-      const localY = (y - offsetY) - r * step;
+      const localX = x - offsetX - c * step;
+      const localY = y - offsetY - r * step;
       if (localX > cellSize || localY > cellSize) return null;
 
       return { r, c };
@@ -99,6 +170,10 @@
 
     setHoverCell(cell) {
       this.hoverCell = cell;
+    }
+
+    triggerInvalidFlash(r, c) {
+      this.invalidFlashes.push({ r, c, life: 0.36, maxLife: 0.36 });
     }
 
     spawnBurst(r, c, color, count = 14) {
@@ -136,9 +211,15 @@
     clearEffects() {
       this.particles = [];
       this.floatingTexts = [];
+      this.invalidFlashes = [];
     }
 
     update(dt) {
+      for (let i = this.invalidFlashes.length - 1; i >= 0; i -= 1) {
+        this.invalidFlashes[i].life -= dt;
+        if (this.invalidFlashes[i].life <= 0) this.invalidFlashes.splice(i, 1);
+      }
+
       for (let i = this.particles.length - 1; i >= 0; i -= 1) {
         const p = this.particles[i];
         p.x += p.vx * dt;
@@ -157,26 +238,44 @@
       }
     }
 
+    _evaluateCellMove(r, c, ctxInfo) {
+      const { wallSet, hazardState, ruleState, numberMap, goalUnlocked, level } = ctxInfo;
+      const key = r + "," + c;
+      if (wallSet.has(key)) return { valid: false, reason: "wall" };
+      if (NumberPath.Hazards.isTileBlocked(hazardState, r, c).blocked) {
+        return { valid: false, reason: "blocked" };
+      }
+      const numTile = numberMap.get(key);
+      if (numTile && !NumberPath.Rules.canStepOnNumber(ruleState, numTile).ok) {
+        return { valid: false, reason: "rule" };
+      }
+      if (level.goal.r === r && level.goal.c === c && !goalUnlocked) {
+        return { valid: false, reason: "locked_exit" };
+      }
+      return { valid: true };
+    }
+
     render(state) {
       const { level, player, ruleState, hazardState, timeSec, status } = state;
       const ctx = this.ctx;
       const metrics = this.computeMetrics(level);
       const { cellSize } = metrics;
+      const tileRadius = Math.max(8, Math.floor(cellSize * 0.18));
       const Hazards = NumberPath.Hazards;
       const Rules = NumberPath.Rules;
 
       ctx.clearRect(0, 0, this.logicalSize, this.logicalSize);
 
-      // Subtle canvas backdrop glow
+      // Subtle arena backdrop
       const bgGrad = ctx.createRadialGradient(
         this.logicalSize * 0.5,
         this.logicalSize * 0.5,
-        20,
+        24,
         this.logicalSize * 0.5,
         this.logicalSize * 0.5,
         this.logicalSize * 0.72
       );
-      bgGrad.addColorStop(0, "#111b33");
+      bgGrad.addColorStop(0, "#14203c");
       bgGrad.addColorStop(1, "#090e1c");
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, this.logicalSize, this.logicalSize);
@@ -184,93 +283,231 @@
       const wallSet = new Set(level.walls.map((w) => w[0] + "," + w[1]));
       const numberMap = new Map();
       level.numbers.forEach((n) => numberMap.set(n.r + "," + n.c, n));
+      const trailSet = new Set(player.trail.map((p) => p.r + "," + p.c));
+      const sentinelPosSet = new Set(
+        hazardState.sentinels.map((s) => s.path[s.index][0] + "," + s.path[s.index][1])
+      );
 
       const goalUnlocked = Rules.isGoalUnlocked(ruleState);
+      const ctxInfo = { wallSet, hazardState, ruleState, numberMap, goalUnlocked, level };
 
-      // Draw every grid tile
+      // Render every rounded-square tile
       for (let r = 0; r < level.rows; r += 1) {
         for (let c = 0; c < level.cols; c += 1) {
           const key = r + "," + c;
           const pos = metrics.cellTopLeft(r, c);
           const center = metrics.cellCenter(r, c);
+
           const isWall = wallSet.has(key);
           const crumble = Hazards.getCrumbleAt(hazardState, r, c);
           const spike = Hazards.getSpikeAt(hazardState, r, c);
           const gate = Hazards.getGateAt(hazardState, r, c);
           const sw = Hazards.getSwitchAt(hazardState, r, c);
           const isStart = level.start.r === r && level.start.c === c;
-          const isGoal = level.goal.r === r && level.goal.c === c;
+          const isExit = level.goal.r === r && level.goal.c === c;
           const numTile = numberMap.get(key);
 
-          const isAdjacentToPlayer =
-            Math.abs(r - player.r) + Math.abs(c - player.c) === 1;
-          const isHovered =
-            this.hoverCell && this.hoverCell.r === r && this.hoverCell.c === c;
+          const isSelected = player.r === r && player.c === c;
+          const isVisited = trailSet.has(key);
+          const isAdjacent = Math.abs(r - player.r) + Math.abs(c - player.c) === 1;
+          const isHovered = this.hoverCell && this.hoverCell.r === r && this.hoverCell.c === c;
+          const stepCheck = isAdjacent ? this._evaluateCellMove(r, c, ctxInfo) : { valid: false };
+          const isValidNeighbor = isAdjacent && stepCheck.valid && status === "playing";
+          const isInvalidNeighbor = isAdjacent && !stepCheck.valid && status === "playing";
 
-          // Base tile rendering
+          // ------------------------------------------------------------------
+          // 1. Base Tile by Type & State (Colorful 2D Rounded-Square Tiles)
+          // ------------------------------------------------------------------
           ctx.save();
-          drawRoundedRect(ctx, pos.x, pos.y, cellSize, cellSize, Math.max(8, cellSize * 0.16));
 
           if (isWall) {
-            ctx.fillStyle = "#0b1120";
+            // Solid Wall (Blocked / Invalid Obstacle)
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#1e293b",
+              bottom: "#0f172a",
+              lip: "#060a14",
+              border: isHovered && isInvalidNeighbor ? "rgba(251, 113, 133, 0.7)" : "rgba(71, 85, 105, 0.45)",
+              borderWidth: 1.5
+            });
+            // Subtle stone cross-hatch
+            const pad = cellSize * 0.25;
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(pos.x + pad, pos.y + pad);
+            ctx.lineTo(pos.x + cellSize - pad, pos.y + cellSize - pad - 3);
+            ctx.moveTo(pos.x + cellSize - pad, pos.y + pad);
+            ctx.lineTo(pos.x + pad, pos.y + cellSize - pad - 3);
+            ctx.stroke();
+          } else if (crumble && crumble.broken) {
+            // Collapsed Void (Invalid Tile)
+            drawRoundedRect(ctx, pos.x + 2, pos.y + 2, cellSize - 4, cellSize - 4, tileRadius);
+            ctx.fillStyle = "rgba(3, 6, 14, 0.92)";
             ctx.fill();
-            ctx.strokeStyle = "rgba(100, 116, 139, 0.22)";
+            ctx.strokeStyle = isHovered && isInvalidNeighbor
+              ? "rgba(251, 113, 133, 0.75)"
+              : "rgba(100, 116, 139, 0.22)";
+            ctx.setLineDash([5, 4]);
             ctx.lineWidth = 1.5;
             ctx.stroke();
-
-            // Inner wall block bevel
-            const inset = cellSize * 0.16;
-            drawRoundedRect(
-              ctx,
-              pos.x + inset,
-              pos.y + inset,
-              cellSize - inset * 2,
-              cellSize - inset * 2,
-              5
-            );
-            ctx.fillStyle = "#1e293b";
-            ctx.fill();
-          } else if (crumble && crumble.broken) {
-            // Broken void tile
-            ctx.fillStyle = "rgba(4, 7, 15, 0.88)";
-            ctx.fill();
-            ctx.strokeStyle = "rgba(100, 116, 139, 0.14)";
-            ctx.setLineDash([4, 4]);
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
             ctx.setLineDash([]);
-          } else {
-            // Normal / special passable floor
-            ctx.fillStyle = crumble ? "#1c2b45" : "#152038";
-            ctx.fill();
-
-            ctx.strokeStyle =
-              isHovered && isAdjacentToPlayer && status === "playing"
-                ? "rgba(56, 189, 248, 0.85)"
-                : "rgba(148, 163, 184, 0.16)";
-            ctx.lineWidth = isHovered && isAdjacentToPlayer ? 2.2 : 1.2;
-            ctx.stroke();
-
-            if (isHovered && isAdjacentToPlayer && status === "playing") {
-              ctx.fillStyle = "rgba(56, 189, 248, 0.08)";
-              ctx.fill();
+          } else if (isExit) {
+            // EXIT Tile (Unlocked vs Locked)
+            if (goalUnlocked) {
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#34d399",
+                bottom: "#059669",
+                lip: "#065f46",
+                border: "#a7f3d0",
+                borderWidth: 2.2
+              });
+            } else {
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#334155",
+                bottom: "#1e293b",
+                lip: "#0f172a",
+                border: "rgba(251, 191, 36, 0.55)",
+                borderWidth: 1.8
+              });
             }
+          } else if (numTile) {
+            const collected = Rules.isCollected(ruleState, r, c);
+            const ruleValid = Rules.canStepOnNumber(ruleState, numTile).ok;
+
+            if (collected) {
+              // COMPLETED Number Tile
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#115e59",
+                bottom: "#0f3f3c",
+                lip: "#082927",
+                border: "rgba(52, 211, 153, 0.68)",
+                borderWidth: 1.8
+              });
+            } else if (ruleState.mode === "TARGET_SUM" && numTile.value < 0) {
+              // Negative Modifier Number Tile (Coral/Rose)
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#fb7185",
+                bottom: "#e11d48",
+                lip: "#9f1239",
+                border: "#fecdd3",
+                borderWidth: 1.8
+              });
+            } else if (ruleState.mode === "TARGET_SUM") {
+              // Positive Modifier Number Tile (Amber/Gold)
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#fbbf24",
+                bottom: "#d97706",
+                lip: "#92400e",
+                border: "#fef3c7",
+                borderWidth: 1.8
+              });
+            } else if (ruleValid) {
+              // VALID Next Number Tile (Vibrant Sky Cyan)
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#38bdf8",
+                bottom: "#0284c7",
+                lip: "#075985",
+                border: "#e0f2fe",
+                borderWidth: 2.2
+              });
+            } else {
+              // Currently INVALID Number Tile (Muted Violet-Slate)
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#5b4b8a",
+                bottom: "#3b2f63",
+                lip: "#241b42",
+                border: "rgba(196, 181, 253, 0.45)",
+                borderWidth: 1.5
+              });
+            }
+          } else if (spike && Hazards.isSpikeArmed(spike, player.moves)) {
+            // Armed HAZARD Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#be123c",
+              bottom: "#881337",
+              lip: "#4c0519",
+              border: "#fda4af",
+              borderWidth: 2
+            });
+          } else if (sw) {
+            // SPECIAL Switch Tile (Golden Amber)
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#f59e0b",
+              bottom: "#b45309",
+              lip: "#78350f",
+              border: "#fde68a",
+              borderWidth: 1.8
+            });
+          } else if (gate && !gate.open) {
+            // SPECIAL Locked Laser Gate Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#7c2d12",
+              bottom: "#451a03",
+              lip: "#270e02",
+              border: "#fbbf24",
+              borderWidth: 2
+            });
+          } else if (crumble) {
+            // SPECIAL Crumble Glass Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#29466e",
+              bottom: "#1b304d",
+              lip: "#0f1c30",
+              border: "#7dd3fc",
+              borderWidth: 1.6
+            });
+          } else if (isStart) {
+            // START Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#1d4ed8",
+              bottom: "#1e3a8a",
+              lip: "#172554",
+              border: "#93c5fd",
+              borderWidth: 1.8
+            });
+          } else if (isVisited) {
+            // Completed / Visited Empty Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#1e3254",
+              bottom: "#15243d",
+              lip: "#0c1526",
+              border: "rgba(52, 211, 153, 0.35)",
+              borderWidth: 1.4
+            });
+          } else {
+            // Empty Standard Floor Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#1c2845",
+              bottom: "#141d35",
+              lip: "#0c1222",
+              border: "rgba(148, 163, 184, 0.22)",
+              borderWidth: 1.3
+            });
           }
+
           ctx.restore();
 
-          if (isWall || (crumble && crumble.broken)) continue;
+          // ------------------------------------------------------------------
+          // 2. Tile Symbols, Labels & Special Mechanics
+          // ------------------------------------------------------------------
+          if (isWall || (crumble && crumble.broken)) {
+            if (isHovered && isInvalidNeighbor) {
+              this._drawInvalidOverlay(ctx, pos, cellSize, tileRadius, center);
+            }
+            continue;
+          }
 
           // Crumble glass cracks
           if (crumble && !crumble.broken) {
             ctx.save();
-            ctx.strokeStyle = "rgba(186, 230, 253, 0.45)";
-            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = "rgba(224, 242, 254, 0.6)";
+            ctx.lineWidth = 1.6;
             ctx.beginPath();
-            ctx.moveTo(pos.x + cellSize * 0.2, pos.y + cellSize * 0.22);
-            ctx.lineTo(center.x - 2, center.y + 3);
-            ctx.lineTo(pos.x + cellSize * 0.78, pos.y + cellSize * 0.35);
-            ctx.moveTo(center.x - 2, center.y + 3);
-            ctx.lineTo(pos.x + cellSize * 0.34, pos.y + cellSize * 0.8);
+            ctx.moveTo(pos.x + cellSize * 0.2, pos.y + cellSize * 0.2);
+            ctx.lineTo(center.x - 2, center.y + 2);
+            ctx.lineTo(pos.x + cellSize * 0.78, pos.y + cellSize * 0.32);
+            ctx.moveTo(center.x - 2, center.y + 2);
+            ctx.lineTo(pos.x + cellSize * 0.34, pos.y + cellSize * 0.76);
             ctx.stroke();
             ctx.restore();
           }
@@ -281,24 +518,9 @@
             const until = Hazards.turnsUntilSpikeArmed(spike, player.moves);
             ctx.save();
             if (armed) {
-              drawRoundedRect(
-                ctx,
-                pos.x + 4,
-                pos.y + 4,
-                cellSize - 8,
-                cellSize - 8,
-                Math.max(6, cellSize * 0.12)
-              );
-              ctx.fillStyle = "rgba(251, 113, 133, 0.2)";
-              ctx.fill();
-              ctx.strokeStyle = "rgba(251, 113, 133, 0.8)";
-              ctx.lineWidth = 1.6;
-              ctx.stroke();
-
-              // 4 spike triangles
-              const sOff = cellSize * 0.18;
-              const sRad = cellSize * 0.09;
-              ctx.fillStyle = "#fb7185";
+              const sOff = cellSize * 0.19;
+              const sRad = cellSize * 0.1;
+              ctx.fillStyle = "#ffe4e6";
               [
                 [-sOff, -sOff],
                 [sOff, -sOff],
@@ -307,14 +529,14 @@
               ].forEach(([dx, dy]) => {
                 ctx.beginPath();
                 ctx.moveTo(center.x + dx, center.y + dy - sRad);
-                ctx.lineTo(center.x + dx - sRad * 0.8, center.y + dy + sRad * 0.8);
-                ctx.lineTo(center.x + dx + sRad * 0.8, center.y + dy + sRad * 0.8);
+                ctx.lineTo(center.x + dx - sRad * 0.85, center.y + dy + sRad * 0.8);
+                ctx.lineTo(center.x + dx + sRad * 0.85, center.y + dy + sRad * 0.8);
                 ctx.closePath();
                 ctx.fill();
               });
             } else {
-              // Safe retracted spike holes + countdown indicator
-              ctx.fillStyle = "rgba(251, 113, 133, 0.32)";
+              // Retracted warning dots + countdown pip
+              ctx.fillStyle = "rgba(251, 113, 133, 0.55)";
               const sOff = cellSize * 0.18;
               [
                 [-sOff, -sOff],
@@ -323,15 +545,15 @@
                 [sOff, sOff]
               ].forEach(([dx, dy]) => {
                 ctx.beginPath();
-                ctx.arc(center.x + dx, center.y + dy, 3, 0, Math.PI * 2);
+                ctx.arc(center.x + dx, center.y + dy, 3.2, 0, Math.PI * 2);
                 ctx.fill();
               });
 
-              ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
-              ctx.font = "700 " + Math.max(10, Math.floor(cellSize * 0.18)) + "px sans-serif";
+              ctx.fillStyle = "#fde047";
+              ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.19)) + "px sans-serif";
               ctx.textAlign = "right";
               ctx.textBaseline = "bottom";
-              ctx.fillText(String(until), pos.x + cellSize - 6, pos.y + cellSize - 4);
+              ctx.fillText(String(until), pos.x + cellSize - 6, pos.y + cellSize - 7);
             }
             ctx.restore();
           }
@@ -340,34 +562,19 @@
           if (gate) {
             ctx.save();
             if (!gate.open) {
-              drawRoundedRect(
-                ctx,
-                pos.x + 4,
-                pos.y + 4,
-                cellSize - 8,
-                cellSize - 8,
-                Math.max(6, cellSize * 0.12)
-              );
-              ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
-              ctx.fill();
-              ctx.strokeStyle = "#fbbf24";
-              ctx.lineWidth = 2;
-              ctx.stroke();
-
-              // Horizontal laser bars
-              ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
-              ctx.lineWidth = 2.5;
+              ctx.strokeStyle = "#fde047";
+              ctx.lineWidth = 3;
               [-0.18, 0, 0.18].forEach((offset) => {
                 ctx.beginPath();
-                ctx.moveTo(pos.x + 8, center.y + cellSize * offset);
-                ctx.lineTo(pos.x + cellSize - 8, center.y + cellSize * offset);
+                ctx.moveTo(pos.x + 8, center.y + cellSize * offset - 2);
+                ctx.lineTo(pos.x + cellSize - 8, center.y + cellSize * offset - 2);
                 ctx.stroke();
               });
             } else {
-              ctx.strokeStyle = "rgba(251, 191, 36, 0.25)";
+              ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
               ctx.setLineDash([4, 4]);
-              ctx.lineWidth = 1.5;
-              drawRoundedRect(ctx, pos.x + 5, pos.y + 5, cellSize - 10, cellSize - 10, 6);
+              ctx.lineWidth = 1.6;
+              drawRoundedRect(ctx, pos.x + 6, pos.y + 6, cellSize - 12, cellSize - 16, 6);
               ctx.stroke();
               ctx.setLineDash([]);
             }
@@ -377,127 +584,113 @@
           // Pressure Switch
           if (sw) {
             ctx.save();
-            ctx.beginPath();
-            ctx.arc(center.x, center.y, cellSize * 0.26, 0, Math.PI * 2);
-            ctx.fillStyle = "rgba(251, 191, 36, 0.18)";
-            ctx.fill();
-            ctx.strokeStyle = "#fbbf24";
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            ctx.fillStyle = "#fde68a";
-            ctx.font = "700 " + Math.floor(cellSize * 0.28) + "px sans-serif";
+            ctx.fillStyle = "#fffbeb";
+            ctx.font = "800 " + Math.floor(cellSize * 0.36) + "px sans-serif";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText("⚡", center.x, center.y + 1);
+            ctx.fillText("⚡", center.x, center.y - 1);
             ctx.restore();
           }
 
-          // Start Label
+          // START Tile Label
           if (isStart) {
             ctx.save();
-            ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
-            ctx.font = "700 " + Math.max(10, Math.floor(cellSize * 0.18)) + "px sans-serif";
-            ctx.textAlign = "left";
-            ctx.textBaseline = "top";
-            ctx.fillText("START", pos.x + 6, pos.y + 5);
+            ctx.fillStyle = "#dbeafe";
+            ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.19)) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("START", center.x, center.y - 2);
             ctx.restore();
           }
 
-          // Goal Portal
-          if (isGoal) {
+          // EXIT Tile Label
+          if (isExit) {
             ctx.save();
-            const gPulse = 1 + Math.sin(timeSec * 4) * 0.08;
-            const portalR = cellSize * 0.31 * gPulse;
-            ctx.beginPath();
-            ctx.arc(center.x, center.y, portalR, 0, Math.PI * 2);
+            const pulse = goalUnlocked ? 1 + Math.sin(timeSec * 4.5) * 0.06 : 1;
+            ctx.translate(center.x, center.y - 2);
+            ctx.scale(pulse, pulse);
             if (goalUnlocked) {
-              ctx.fillStyle = "rgba(52, 211, 153, 0.26)";
-              ctx.fill();
-              ctx.strokeStyle = "#34d399";
-              ctx.lineWidth = 3;
-              ctx.stroke();
-
-              ctx.fillStyle = "#d1fae5";
-              ctx.font = "700 " + Math.floor(cellSize * 0.24) + "px sans-serif";
+              ctx.fillStyle = "#ecfdf5";
+              ctx.font = "900 " + Math.max(12, Math.floor(cellSize * 0.25)) + "px sans-serif";
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
-              ctx.fillText("GOAL", center.x, center.y);
+              ctx.fillText("EXIT", 0, 0);
             } else {
-              ctx.fillStyle = "rgba(100, 116, 139, 0.16)";
-              ctx.fill();
-              ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
-              ctx.lineWidth = 2;
-              ctx.setLineDash([5, 4]);
-              ctx.stroke();
-              ctx.setLineDash([]);
-
-              ctx.fillStyle = "#94a3b8";
-              ctx.font = "700 " + Math.floor(cellSize * 0.24) + "px sans-serif";
+              ctx.fillStyle = "#cbd5e1";
+              ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.2)) + "px sans-serif";
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
-              ctx.fillText("🔒", center.x, center.y + 1);
+              ctx.fillText("🔒 EXIT", 0, 0);
             }
             ctx.restore();
           }
 
-          // Number Tile
+          // Number Tile Numeral & Completed Checkmark
           if (numTile) {
             const collected = Rules.isCollected(ruleState, r, c);
             const label = Rules.formatTileValue(ruleState.mode, numTile.value);
-            const isNextTarget =
-              !collected &&
-              ((ruleState.mode === "SEQUENCE" && numTile.value === ruleState.nextExpected) ||
-                (ruleState.mode === "PARITY" &&
-                  Rules.canStepOnNumber(ruleState, numTile).ok));
 
             ctx.save();
+            ctx.fillStyle = collected
+              ? "#a7f3d0"
+              : ruleState.mode === "TARGET_SUM" && numTile.value >= 0
+              ? "#1e1b4b"
+              : "#ffffff";
+            ctx.font = "900 " + Math.floor(cellSize * 0.42) + "px 'Segoe UI', system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(label, center.x, center.y - 1);
+
             if (collected) {
-              ctx.fillStyle = "rgba(52, 211, 153, 0.12)";
-              ctx.beginPath();
-              ctx.arc(center.x, center.y, cellSize * 0.25, 0, Math.PI * 2);
-              ctx.fill();
-
-              ctx.fillStyle = "rgba(110, 231, 183, 0.45)";
-              ctx.font = "700 " + Math.floor(cellSize * 0.28) + "px sans-serif";
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              ctx.fillText(label, center.x, center.y + 1);
-            } else {
-              const badgeR = cellSize * 0.31;
-              ctx.beginPath();
-              ctx.arc(center.x, center.y, badgeR, 0, Math.PI * 2);
-
-              if (ruleState.mode === "TARGET_SUM" && numTile.value < 0) {
-                ctx.fillStyle = "rgba(251, 113, 133, 0.22)";
-                ctx.strokeStyle = "#fb7185";
-              } else if (ruleState.mode === "TARGET_SUM") {
-                ctx.fillStyle = "rgba(251, 191, 36, 0.2)";
-                ctx.strokeStyle = "#fbbf24";
-              } else if (isNextTarget) {
-                ctx.fillStyle = "rgba(56, 189, 248, 0.26)";
-                ctx.strokeStyle = "#38bdf8";
-              } else {
-                ctx.fillStyle = "rgba(167, 139, 250, 0.18)";
-                ctx.strokeStyle = "#a78bfa";
-              }
-
-              ctx.fill();
-              ctx.lineWidth = isNextTarget ? 2.6 : 1.8;
-              ctx.stroke();
-
-              ctx.fillStyle = "#f8fafc";
-              ctx.font = "700 " + Math.floor(cellSize * 0.34) + "px sans-serif";
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              ctx.fillText(label, center.x, center.y + 1);
+              ctx.fillStyle = "#34d399";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.2)) + "px sans-serif";
+              ctx.textAlign = "right";
+              ctx.textBaseline = "top";
+              ctx.fillText("✓", pos.x + cellSize - 6, pos.y + 4);
             }
+            ctx.restore();
+          }
+
+          // ------------------------------------------------------------------
+          // 3. Visual State Overlays: Valid / Invalid / Selected / Hazard
+          // ------------------------------------------------------------------
+          if (isValidNeighbor) {
+            ctx.save();
+            drawRoundedRect(ctx, pos.x + 1, pos.y + 1, cellSize - 2, cellSize - 6, tileRadius);
+            ctx.strokeStyle = isHovered ? "#67e8f9" : "rgba(56, 189, 248, 0.72)";
+            ctx.lineWidth = isHovered ? 2.8 : 1.8;
+            ctx.stroke();
+
+            // Subtle valid step pip when empty & unvisited
+            if (!numTile && !isExit && !sw && !isStart && !sentinelPosSet.has(key)) {
+              ctx.fillStyle = isHovered ? "#67e8f9" : "rgba(103, 232, 249, 0.5)";
+              ctx.beginPath();
+              ctx.arc(center.x, center.y - 2, isHovered ? 5 : 3.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            if (isHovered) {
+              drawCornerReticle(ctx, pos.x + 3, pos.y + 3, cellSize - 6, "#f8fafc", 2.2);
+            }
+            ctx.restore();
+          } else if (isHovered && isInvalidNeighbor) {
+            this._drawInvalidOverlay(ctx, pos, cellSize, tileRadius, center);
+          }
+
+          // Active Selected Tile (Player's current tile)
+          if (isSelected) {
+            ctx.save();
+            drawRoundedRect(ctx, pos.x - 1, pos.y - 1, cellSize + 2, cellSize - 2, tileRadius + 1);
+            ctx.strokeStyle = "#f8fafc";
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+            drawCornerReticle(ctx, pos.x + 2, pos.y + 2, cellSize - 4, "#38bdf8", 2.4);
             ctx.restore();
           }
         }
       }
 
-      // Draw Patrol Sentinels on top of floor
+      // Draw Patrol Sentinels (Hazard Tiles) on top
       hazardState.sentinels.forEach((sent) => {
         const curPos = sent.path[sent.index];
         const nextStep = Hazards.getNextSentinelStep(sent);
@@ -505,8 +698,7 @@
         const nextCenter = metrics.cellCenter(nextStep.pos[0], nextStep.pos[1]);
 
         ctx.save();
-        // Faint patrol path hint
-        ctx.strokeStyle = "rgba(249, 115, 22, 0.18)";
+        ctx.strokeStyle = "rgba(249, 115, 22, 0.25)";
         ctx.lineWidth = 2;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
@@ -518,26 +710,22 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Next-move direction arrow
         const dx = nextCenter.x - curCenter.x;
         const dy = nextCenter.y - curCenter.y;
         const dist = Math.hypot(dx, dy) || 1;
-        const ux = dx / dist;
-        const uy = dy / dist;
-        const arrowX = curCenter.x + ux * cellSize * 0.38;
-        const arrowY = curCenter.y + uy * cellSize * 0.38;
-        ctx.fillStyle = "rgba(251, 146, 60, 0.9)";
+        const arrowX = curCenter.x + (dx / dist) * cellSize * 0.38;
+        const arrowY = curCenter.y + (dy / dist) * cellSize * 0.38;
+        ctx.fillStyle = "#fb923c";
         ctx.beginPath();
-        ctx.arc(arrowX, arrowY, 3.2, 0, Math.PI * 2);
+        ctx.arc(arrowX, arrowY, 3.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Sentinel diamond body
         const sR = cellSize * 0.27;
-        ctx.translate(curCenter.x, curCenter.y);
+        ctx.translate(curCenter.x, curCenter.y - 1);
         ctx.rotate(timeSec * 1.4);
         ctx.fillStyle = "#f97316";
         ctx.strokeStyle = "#ffedd5";
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(0, -sR);
         ctx.lineTo(sR, 0);
@@ -551,6 +739,28 @@
         ctx.beginPath();
         ctx.arc(0, 0, sR * 0.28, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
+      });
+
+      // Render Invalid Flash Feedback
+      this.invalidFlashes.forEach((flash) => {
+        const alpha = Math.max(0, flash.life / flash.maxLife);
+        const fPos = metrics.cellTopLeft(flash.r, flash.c);
+        const fCenter = metrics.cellCenter(flash.r, flash.c);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        drawRoundedRect(ctx, fPos.x, fPos.y, cellSize, cellSize - 4, tileRadius);
+        ctx.fillStyle = "rgba(251, 113, 133, 0.35)";
+        ctx.fill();
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffe4e6";
+        ctx.font = "900 " + Math.floor(cellSize * 0.38) + "px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✕", fCenter.x, fCenter.y - 1);
         ctx.restore();
       });
 
@@ -573,12 +783,31 @@
         ctx.save();
         ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
         ctx.fillStyle = ft.color;
-        ctx.font = "700 15px sans-serif";
+        ctx.font = "800 15px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(ft.text, ft.x, ft.y);
         ctx.restore();
       });
+    }
+
+    _drawInvalidOverlay(ctx, pos, cellSize, tileRadius, center) {
+      ctx.save();
+      drawRoundedRect(ctx, pos.x + 1, pos.y + 1, cellSize - 2, cellSize - 5, tileRadius);
+      ctx.fillStyle = "rgba(251, 113, 133, 0.22)";
+      ctx.fill();
+      ctx.strokeStyle = "#fb7185";
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([5, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#fecdd3";
+      ctx.font = "900 " + Math.floor(cellSize * 0.3) + "px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("✕", center.x, center.y - 1);
+      ctx.restore();
     }
   }
 

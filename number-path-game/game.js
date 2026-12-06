@@ -139,6 +139,7 @@
       // 2. Wall check
       if (this._isWall(nr, nc)) {
         this.player.triggerBump(dr, dc);
+        this.board.triggerInvalidFlash(nr, nc);
         this.audio.playInvalid();
         return;
       }
@@ -147,6 +148,7 @@
       const blockCheck = NumberPath.Hazards.isTileBlocked(this.hazardState, nr, nc);
       if (blockCheck.blocked) {
         this.player.triggerBump(dr, dc);
+        this.board.triggerInvalidFlash(nr, nc);
         this.audio.playInvalid();
         this.ui.showToast(blockCheck.reason, "warning");
         return;
@@ -158,16 +160,18 @@
         const ruleCheck = NumberPath.Rules.canStepOnNumber(this.ruleState, numTile);
         if (!ruleCheck.ok) {
           this.player.triggerBump(dr, dc);
+          this.board.triggerInvalidFlash(nr, nc);
           this.audio.playInvalid();
           this.ui.showToast(ruleCheck.reason, "warning");
           return;
         }
       }
 
-      // 5. Goal unlock check (simulate post-step rule state if Goal ever shared a tile, otherwise current)
+      // 5. EXIT unlock check
       const isGoal = nr === lvl.goal.r && nc === lvl.goal.c;
       if (isGoal && !NumberPath.Rules.isGoalUnlocked(this.ruleState)) {
         this.player.triggerBump(dr, dc);
+        this.board.triggerInvalidFlash(nr, nc);
         this.audio.playInvalid();
         this.ui.showToast(NumberPath.Rules.getGoalBlockedReason(this.ruleState), "warning");
         return;
@@ -195,7 +199,7 @@
             "#38bdf8"
           );
           if (NumberPath.Rules.isGoalUnlocked(this.ruleState)) {
-            this.ui.showToast("Goal Portal Unlocked!", "success");
+            this.ui.showToast("EXIT Tile Unlocked!", "success");
           }
         }
       }

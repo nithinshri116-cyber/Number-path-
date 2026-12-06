@@ -70,11 +70,13 @@ kbd {
 /* App Shell */
 .app-shell {
   max-width: 1180px;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 18px 20px 28px;
+  padding: 12px 18px 16px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 /* Header */
@@ -198,10 +200,11 @@ kbd {
 
 /* Main Game Layout */
 .game-layout {
+  flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 20px;
-  align-items: start;
+  gap: 16px;
+  align-items: center;
 }
 
 /* Canvas Stage */
@@ -209,18 +212,18 @@ kbd {
   display: flex;
   justify-content: center;
   align-items: center;
+  width: 100%;
 }
 
 .canvas-frame {
   position: relative;
-  width: 100%;
-  max-width: 640px;
+  width: min(100%, calc(100dvh - 122px), 620px);
   aspect-ratio: 1 / 1;
   background: linear-gradient(160deg, #0d1426 0%, #090e1c 100%);
-  border: 1px solid rgba(56, 189, 248, 0.24);
+  border: 2px solid rgba(56, 189, 248, 0.28);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg), inset 0 0 40px rgba(56, 189, 248, 0.05);
-  padding: 12px;
+  box-shadow: var(--shadow-lg), inset 0 0 40px rgba(56, 189, 248, 0.06);
+  padding: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -376,14 +379,14 @@ kbd {
 .side-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .panel-card {
   background: rgba(17, 24, 43, 0.9);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 14px 16px;
+  padding: 11px 14px;
 }
 
 .card-header {
@@ -574,28 +577,55 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-secondary);
+}
+
+.legend-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
 }
 
 .legend-list li {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
   flex-shrink: 0;
 }
 
-.swatch-goal { background: var(--accent-emerald); box-shadow: 0 0 8px rgba(52, 211, 153, 0.6); }
-.swatch-spike { background: var(--accent-rose); }
-.swatch-crumble { background: #94a3b8; border: 1px dashed #e2e8f0; }
-.swatch-sentinel { background: #f97316; border-radius: 50%; }
-.swatch-gate { background: var(--accent-amber); }
+.swatch-valid {
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  border: 1px solid #bae6fd;
+}
+.swatch-invalid {
+  background: rgba(251, 113, 133, 0.22);
+  border: 1.5px dashed #fb7185;
+}
+.swatch-selected {
+  background: #0ea5e9;
+  box-shadow: 0 0 0 2px #f8fafc;
+}
+.swatch-completed {
+  background: linear-gradient(180deg, #34d399, #059669);
+  border: 1px solid #a7f3d0;
+}
+.swatch-hazard {
+  background: linear-gradient(180deg, #fb7185, #e11d48);
+}
+.swatch-special {
+  background: linear-gradient(180deg, #fbbf24, #d97706);
+}
+.swatch-exit {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+}
 
 /* Modals */
 .modal-backdrop {
@@ -757,12 +787,21 @@ kbd {
 
 /* Responsive */
 @media (max-width: 920px) {
+  .app-shell {
+    min-height: auto;
+  }
+
   .game-layout {
     grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .canvas-frame {
+    width: min(100%, 560px);
   }
 
   .side-panel {
-    max-width: 640px;
+    max-width: 560px;
     width: 100%;
     margin: 0 auto;
   }
