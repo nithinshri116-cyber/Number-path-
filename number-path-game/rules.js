@@ -965,9 +965,68 @@
       [0, 1]
     ];
 
+    function heuristicScore(node) {
+      const dist = Math.abs(goal.r - node.r) + Math.abs(goal.c - node.c);
+      return (
+        node.ruleState.stageIndex * 250 +
+        (node.ruleState.checkpointOrder || 0) * 150 -
+        dist * 3 -
+        node.moves * 0.25
+      );
+    }
+
+    function pqPush(heap, node) {
+      node._prio = heuristicScore(node);
+      heap.push(node);
+      let idx = heap.length - 1;
+      while (idx > 0) {
+        const p = (idx - 1) >> 1;
+        if (heap[p]._prio >= heap[idx]._prio) break;
+        const tmp = heap[p];
+        heap[p] = heap[idx];
+        heap[idx] = tmp;
+        idx = p;
+      }
+    }
+
+    function pqPop(heap) {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length > 0) {
+        heap[0] = last;
+        let idx = 0;
+        const len = heap.length;
+        while (true) {
+          let best = idx;
+          const l = idx * 2 + 1;
+          const r = idx * 2 + 2;
+          if (l < len && heap[l]._prio > heap[best]._prio) best = l;
+          if (r < len && heap[r]._prio > heap[best]._prio) best = r;
+          if (best === idx) break;
+          const tmp = heap[idx];
+          heap[idx] = heap[best];
+          heap[best] = tmp;
+          idx = best;
+        }
+      }
+      return top;
+    }
+
     let head = 0;
-    while (head < queue.length && head < maxStates) {
-      const cur = queue[head++];
+    let expansions = 0;
+    let heap = null;
+    const FIFO_LIMIT = 3500;
+
+    while ((heap ? heap.length > 0 : head < queue.length) && expansions < maxStates) {
+      if (!heap && expansions >= FIFO_LIMIT) {
+        heap = [];
+        for (let k = head; k < queue.length; k += 1) {
+          pqPush(heap, queue[k]);
+        }
+        queue.length = 0;
+      }
+      const cur = heap ? pqPop(heap) : queue[head++];
+      expansions += 1;
       for (let i = 0; i < dirs.length; i += 1) {
         const nr = cur.r + dirs[i][0];
         const nc = cur.c + dirs[i][1];
@@ -1020,14 +1079,16 @@
         const sig = serializeState(nr, nc, nextMoves, nextRule, nextHazard);
         if (!visited.has(sig)) {
           visited.add(sig);
-          queue.push({
+          const nextNode = {
             r: nr,
             c: nc,
             moves: nextMoves,
             ruleState: nextRule,
             hazardState: nextHazard,
             path: nextPath
-          });
+          };
+          if (heap) pqPush(heap, nextNode);
+          else queue.push(nextNode);
         }
       }
     }
@@ -1090,7 +1151,7 @@
       if (cell.r === level.goal.r && cell.c === level.goal.c) return;
 
       for (let s = stageIdx + 1; s < stages.length; s += 1) {
-        if (collected >= stages[s].atCount) stageIdx = s;
+        if (stages[s].atCount !== null && collected >= stages[s].atCount) stageIdx = s;
       }
       const activeRule = stages[stageIdx].rule;
       const validVal = generateValidValueForRule(activeRule, lastVal, idx - 1);

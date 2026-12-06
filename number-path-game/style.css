@@ -683,7 +683,7 @@ kbd {
 /* Stats Grid */
 .stats-card {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   text-align: center;
 }
@@ -712,6 +712,24 @@ kbd {
 .stat-lives {
   color: var(--accent-rose);
   letter-spacing: 1px;
+}
+
+.stat-time-active {
+  color: #38bdf8;
+}
+
+.stat-time-urgent {
+  color: #fb7185;
+  animation: timerUrgentPulse 0.7s ease-in-out infinite;
+}
+
+@keyframes timerUrgentPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
 }
 
 /* Action Buttons */

@@ -295,6 +295,7 @@
         statLives: document.getElementById("stat-lives"),
         statMistakes: document.getElementById("stat-mistakes"),
         statMoves: document.getElementById("stat-moves"),
+        statTime: document.getElementById("stat-time"),
         statBest: document.getElementById("stat-best"),
 
         btnUndo: document.getElementById("btn-undo"),
@@ -601,6 +602,21 @@
       this.els.btnUndo.disabled = !canUndo;
     }
 
+    updateTimer(timeRemaining) {
+      if (!this.els.statTime) return;
+      if (timeRemaining === null || timeRemaining === undefined) {
+        this.els.statTime.textContent = "∞";
+        this.els.statTime.className = "stat-value";
+        return;
+      }
+      const secs = Math.max(0, Math.ceil(timeRemaining));
+      const mins = Math.floor(secs / 60);
+      const rem = secs % 60;
+      this.els.statTime.textContent = mins + ":" + (rem < 10 ? "0" + rem : rem);
+      this.els.statTime.className =
+        secs <= 20 ? "stat-value stat-time-urgent" : "stat-value stat-time-active";
+    }
+
     _getTutorialInstruction({ level, moves, playerPos, stageInfo, activeRule }) {
       const distToExit =
         playerPos && level.goal
@@ -698,7 +714,11 @@
       const empty = "☆".repeat(3 - stars);
       this.els.victoryStars.textContent = filled + empty;
       if (this.els.victoryTitle) {
-        this.els.victoryTitle.textContent = isTutorial ? "Tutorial Complete!" : "Path Complete!";
+        this.els.victoryTitle.textContent = isTutorial
+          ? "Tutorial Complete!"
+          : hasNext
+          ? "Path Complete!"
+          : "Ultimate Victory!";
       }
       this.els.victorySubtitle.textContent =
         "Solved in " + moves + " moves (Par " + par + ") · Score: " + score.toLocaleString() + " pts";

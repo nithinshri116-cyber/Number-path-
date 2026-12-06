@@ -27,6 +27,8 @@
       this.hazardState = null;
       this.history = [];
       this.victoryTimer = null;
+      this.timeRemaining = null;
+      this._lastTimerSecond = null;
 
       this.ui = new NumberPath.UI({
         onPrevLevel: () => this.loadLevel(this.currentLevelIndex - 1),
@@ -96,8 +98,11 @@
       this.hazardState = NumberPath.Hazards.createHazardState(lvl);
       this.board.clearEffects();
       this.board.computeMetrics(lvl);
+      this.timeRemaining = lvl.timeLimit > 0 ? lvl.timeLimit : null;
+      this._lastTimerSecond = this.timeRemaining !== null ? Math.ceil(this.timeRemaining) : null;
       this.ui.hideOverlays();
       this._syncHUD();
+      this.ui.updateTimer(this.timeRemaining);
 
       if (
         lvl.showInitialBriefing &&
@@ -466,6 +471,32 @@
       const tick = (now) => {
         const dt = Math.min(0.05, (now - lastTime) / 1000);
         lastTime = now;
+
+        if (
+          this.status === "playing" &&
+          this.timeRemaining !== null &&
+          !this.ui.isModalOpen() &&
+          !this.ui.isIntroVisible() &&
+          !this.ui.isMainMenuVisible() &&
+          !this.ui.isRuleChangeOpen()
+        ) {
+          this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+          const curSec = Math.ceil(this.timeRemaining);
+          if (curSec !== this._lastTimerSecond) {
+            this._lastTimerSecond = curSec;
+            this.ui.updateTimer(this.timeRemaining);
+          }
+          if (this.timeRemaining <= 0) {
+            this.status = "defeat";
+            this.audio.playHazardHit();
+            this.board.triggerErrorShake();
+            this._syncHUD();
+            this.ui.showDefeat(
+              "Time's up! The countdown timer expired before reaching EXIT.",
+              false
+            );
+          }
+        }
 
         this.player.update(dt);
         this.board.update(dt);
