@@ -90,6 +90,11 @@
     return value > prevValue;
   }
 
+  function isNumberPattern(n, step = 4, base = 4) {
+    if (!Number.isInteger(n) || !Number.isInteger(step) || step <= 0) return false;
+    return n >= base && (n - base) % step === 0;
+  }
+
   function isOperationAnswerValid(challenge, value) {
     if (!challenge || !Number.isFinite(value)) return false;
     if (challenge.op === "+") return challenge.left + value === challenge.target;
@@ -106,7 +111,8 @@
   function isNumberValid(rule, value, context = {}) {
     const mode = typeof rule === "string" ? rule : rule.mode;
     const divisor = (typeof rule === "object" && rule.divisor) || context.divisor || 3;
-    const step = (typeof rule === "object" && rule.step) || context.step || 2;
+    const step = (typeof rule === "object" && rule.step) || context.step || 4;
+    const base = (typeof rule === "object" && rule.base) || context.base || 4;
     const factor = (typeof rule === "object" && rule.factor) || context.factor || 2;
     const prevValue = context.lastValue !== undefined ? context.lastValue : -Infinity;
 
@@ -127,6 +133,8 @@
         return isPrime(value);
       case "FIBONACCI":
         return isFibonacci(value);
+      case "NUMBER_PATTERN":
+        return isNumberPattern(value, step, base);
       case "ADDITION":
         return isAdditionValid(value, prevValue, step);
       case "SUBTRACTION":
@@ -217,17 +225,29 @@
           label: "PRIME NUMBERS",
           cue: "Walk only on 2, 3, 5, 7, 11, 13...",
           badgeClass: "mode-parity",
-          explanation: "Prime numbers are greater than 1 and divisible only by 1 and themselves.",
+          explanation: "Prime numbers are greater than 1 and have only two factors: 1 and themselves (e.g. 2, 3, 5, 7, 11, 13).",
           description: "Walk only on prime numbers (2, 3, 5, 7, 11, 13...) to reach EXIT."
         };
       case "FIBONACCI":
         return {
           label: "FIBONACCI NUMBERS",
-          cue: "Walk only on 1, 2, 3, 5, 8, 13, 21...",
+          cue: "Walk only on 1, 1, 2, 3, 5, 8, 13...",
           badgeClass: "mode-ascending",
-          explanation: "Each Fibonacci number is the sum of the two previous ones (1, 1, 2, 3, 5, 8...).",
-          description: "Walk only on Fibonacci numbers (1, 2, 3, 5, 8, 13, 21...) to reach EXIT."
+          explanation: "Each Fibonacci number is the sum of the two previous numbers (1, 1, 2, 3, 5, 8, 13...).",
+          description: "Walk only on Fibonacci numbers (1, 1, 2, 3, 5, 8, 13...) to reach EXIT."
         };
+      case "NUMBER_PATTERN": {
+        const pBase = (typeof rule === "object" && rule.base) || 4;
+        const pStep = (typeof rule === "object" && rule.step) || 4;
+        const examples = [0, 1, 2, 3, 4].map((k) => pBase + k * pStep).join(", ");
+        return {
+          label: "NUMBER PATTERN (+" + pStep + ")",
+          cue: "Walk only on " + examples + "...",
+          badgeClass: "mode-target_sum",
+          explanation: "Numbers follow an arithmetic pattern increasing by +" + pStep + " each term (" + examples + ").",
+          description: "Identify and walk on the +" + pStep + " number pattern (" + examples + "...) to reach EXIT."
+        };
+      }
       case "ADDITION":
         return {
           label: "ADD +" + step + " RULE",
@@ -312,6 +332,7 @@
     state.mode = rule.mode;
     state.divisor = rule.divisor || 3;
     state.step = rule.step || 2;
+    state.base = rule.base || 4;
     state.factor = rule.factor || 2;
   }
 
@@ -326,6 +347,7 @@
       mode: firstRule.mode,
       divisor: firstRule.divisor || 3,
       step: firstRule.step || 2,
+      base: firstRule.base || 4,
       factor: firstRule.factor || 2,
       lastValue: -Infinity,
       score: 0,
@@ -353,6 +375,7 @@
       mode: state.mode,
       divisor: state.divisor,
       step: state.step,
+      base: state.base,
       factor: state.factor,
       lastValue: state.lastValue,
       score: state.score,
@@ -559,6 +582,8 @@
         return val + " is not a Prime number!";
       case "FIBONACCI":
         return val + " is not a Fibonacci number!";
+      case "NUMBER_PATTERN":
+        return val + " is not in the +" + ruleState.step + " pattern!";
       case "ADDITION":
         return "Need " + (ruleState.lastValue + ruleState.step) + " (+" + ruleState.step + ")!";
       case "SUBTRACTION":
@@ -722,7 +747,11 @@
       case "PRIME_NUMBERS":
         return "Valid: 2, 3, 5, 7, 11... → EXIT";
       case "FIBONACCI":
-        return "Valid: 1, 2, 3, 5, 8, 13... → EXIT";
+        return "Valid: 1, 1, 2, 3, 5, 8, 13... → EXIT";
+      case "NUMBER_PATTERN": {
+        const examples = [0, 1, 2, 3, 4].map((k) => ruleState.base + k * ruleState.step).join(", ");
+        return "Valid: " + examples + "... → EXIT";
+      }
       case "ADDITION":
         return ruleState.lastValue === -Infinity
           ? "Pick start number (+" + ruleState.step + ")"
@@ -786,6 +815,11 @@
         return PRIMES_POOL[stepIndex % PRIMES_POOL.length];
       case "FIBONACCI":
         return FIB_POOL[stepIndex % FIB_POOL.length];
+      case "NUMBER_PATTERN": {
+        const pBase = (typeof rule === "object" && rule.base) || 4;
+        const pStep = (typeof rule === "object" && rule.step) || 4;
+        return pBase + (stepIndex % 10) * pStep;
+      }
       case "ADDITION":
         return basePrev === null ? 2 : basePrev + step;
       case "SUBTRACTION":
@@ -1034,6 +1068,7 @@
     isSubtractionValid,
     isMultiplicationValid,
     isAscending,
+    isNumberPattern,
     isOperationAnswerValid,
     isNumberValid,
     // Rule engine helpers
