@@ -40,6 +40,11 @@
         onProgressReset: () => this.loadLevel(0),
         onLockedClick: () => this.audio.playInvalid(),
         onPlayFromIntro: () => this.audio.playCollect(2),
+        onPlayFinalChallenge: () => {
+          this.loadLevel(this.levels.length - 1, { force: true });
+          this.audio.playCollect(2);
+        },
+        onMasterGateChoice: (val) => this.handleMasterGateChoice(val),
         onEnterGame: () => this.board.resize(),
         getCurrentLevelIndex: () => this.currentLevelIndex
       });
@@ -79,9 +84,9 @@
       return this.levels[this.currentLevelIndex];
     }
 
-    loadLevel(index) {
+    loadLevel(index, options = {}) {
       if (index < 0 || index >= this.levels.length) return;
-      if (!this.ui.isLevelUnlocked(index)) return;
+      if (!options.force && !this.ui.isLevelUnlocked(index)) return;
       this.currentLevelIndex = index;
       const lvl = this.level;
       NumberPath.Hazards.validateOrPruneHazards(lvl);
@@ -96,6 +101,7 @@
       this.player.reset(lvl.start);
       this.ruleState = NumberPath.Rules.createRuleState(lvl);
       this.hazardState = NumberPath.Hazards.createHazardState(lvl);
+      this.masterGateState = NumberPath.Rules.createMasterGateState(lvl);
       this.board.clearEffects();
       this.board.computeMetrics(lvl);
       this.timeRemaining = lvl.timeLimit > 0 ? lvl.timeLimit : null;
@@ -133,18 +139,27 @@
       this.history.push({
         player: this.player.createSnapshot(),
         ruleState: NumberPath.Rules.cloneRuleState(this.ruleState),
-        hazardState: NumberPath.Hazards.cloneHazardState(this.hazardState)
+        hazardState: NumberPath.Hazards.cloneHazardState(this.hazardState),
+        masterGateState: NumberPath.Rules.cloneMasterGateState(this.masterGateState)
       });
     }
 
     undo() {
-      if (this.ui.isModalOpen() || this.ui.isIntroVisible() || this.ui.isMainMenuVisible()) return;
+      if (
+        this.ui.isModalOpen() ||
+        this.ui.isIntroVisible() ||
+        this.ui.isMainMenuVisible() ||
+        this.ui.isMasterGateOpen()
+      ) {
+        return;
+      }
       if (this.history.length === 0) return;
 
       const snap = this.history.pop();
       this.player.restoreSnapshot(snap.player);
       this.ruleState = snap.ruleState;
       this.hazardState = snap.hazardState;
+      this.masterGateState = snap.masterGateState;
       if (this.victoryTimer) {
         clearTimeout(this.victoryTimer);
         this.victoryTimer = null;
@@ -171,7 +186,8 @@
         this.ui.isModalOpen() ||
         this.ui.isIntroVisible() ||
         this.ui.isMainMenuVisible() ||
-        this.ui.isRuleChangeOpen()
+        this.ui.isRuleChangeOpen() ||
+        this.ui.isMasterGateOpen()
       ) {
         return;
       }
@@ -393,24 +409,20 @@
         this.ui.showToast("Laser Gate toggled!", "success");
       }
 
-      // Check Victory — play success animation before presenting Level Completion screen
+      // Check Victory — engage NUMBER MASTER GATE if sealed, else celebrate & win
       if (isGoal) {
-        this.status = "victory";
-        this.audio.playWin();
-        this.board.triggerSuccessCelebration(nr, nc);
-        const { stars, score } = this.ui.recordWin(lvl, this.player.moves, this.ruleState);
-        this._syncHUD();
-        this.victoryTimer = setTimeout(() => {
-          this.victoryTimer = null;
-          this.ui.showVictory({
-            stars,
-            score,
-            moves: this.player.moves,
-            par: lvl.par,
-            hasNext: this.currentLevelIndex < this.levels.length - 1,
-            isTutorial: Boolean(lvl.isTutorial)
-          });
-        }, 520);
+        if (this.masterGateState && !this.masterGateState.unlocked) {
+          this.masterGateState.active = true;
+          this.audio.playRuleShift();
+          this._syncHUD();
+          this.ui.showMasterGate(
+            this.masterGateState,
+            "Complete all 3 mathematical seals to unlock EXIT!",
+            false
+          );
+          return;
+        }
+        this._completeLevelVictory(nr, nc);
         return;
       }
 
@@ -454,6 +466,93 @@
       }
     }
 
+    handleMasterGateChoice(choiceValue) {
+      if (!this.masterGateState || this.masterGateState.unlocked || this.status !== "playing") {
+        return;
+      }
+      const res = NumberPath.Rules.evaluateMasterGateAnswer(
+        this.masterGateState,
+        this.ruleState,
+        choiceValue
+      );
+
+      if (!res.ok) {
+        this.audio.playInvalid();
+        this.board.triggerErrorShake();
+        this._syncHUD();
+        this.ui.updateMasterGate(
+          this.masterGateState,
+          res.reason + " (−" + res.penalty + " pts)",
+          true
+        );
+        return;
+      }
+
+      if (!res.allUnlocked) {
+        this.audio.playMasterGateSeal(res.stageNumber);
+        this.board.spawnBurst(this.level.goal.r, this.level.goal.c, "#34d399", 14);
+        this._syncHUD();
+        this.ui.updateMasterGate(
+          this.masterGateState,
+          "✓ Seal " + res.stageNumber + " unlocked! (+" + res.pointsAwarded + " pts)",
+          false
+        );
+        return;
+      }
+
+      // All 3 stages solved — unlock NUMBER MASTER GATE with gate-opening & final success effects!
+      const goal = this.level.goal;
+      this.status = "victory";
+      this.ui.hideMasterGate();
+      this.audio.playMasterGateOpen();
+      this.board.triggerMasterGateOpening(goal.r, goal.c);
+      const { stars, score } = this.ui.recordWin(this.level, this.player.moves, this.ruleState);
+      this._syncHUD();
+
+      this.victoryTimer = setTimeout(() => {
+        this.board.triggerFinalSuccessCelebration(goal.r, goal.c);
+        this.audio.playWin();
+        this.victoryTimer = setTimeout(() => {
+          this.victoryTimer = null;
+          this.ui.showVictory({
+            stars,
+            score,
+            moves: this.player.moves,
+            par: this.level.par,
+            hasNext: this.currentLevelIndex < this.levels.length - 1,
+            isTutorial: Boolean(this.level.isTutorial),
+            customTitle: "NUMBER MASTER VICTORY!",
+            customSubtitle:
+              "NUMBER MASTER GATE unlocked! All 3 seals broken in " +
+              this.player.moves +
+              " moves · Final Score: " +
+              score.toLocaleString() +
+              " pts"
+          });
+        }, 620);
+      }, 540);
+    }
+
+    _completeLevelVictory(nr, nc) {
+      const lvl = this.level;
+      this.status = "victory";
+      this.audio.playWin();
+      this.board.triggerSuccessCelebration(nr, nc);
+      const { stars, score } = this.ui.recordWin(lvl, this.player.moves, this.ruleState);
+      this._syncHUD();
+      this.victoryTimer = setTimeout(() => {
+        this.victoryTimer = null;
+        this.ui.showVictory({
+          stars,
+          score,
+          moves: this.player.moves,
+          par: lvl.par,
+          hasNext: this.currentLevelIndex < this.levels.length - 1,
+          isTutorial: Boolean(lvl.isTutorial)
+        });
+      }, 520);
+    }
+
     _syncHUD() {
       this.ui.updateHUD({
         levelIndex: this.currentLevelIndex,
@@ -478,7 +577,8 @@
           !this.ui.isModalOpen() &&
           !this.ui.isIntroVisible() &&
           !this.ui.isMainMenuVisible() &&
-          !this.ui.isRuleChangeOpen()
+          !this.ui.isRuleChangeOpen() &&
+          !this.ui.isMasterGateOpen()
         ) {
           this.timeRemaining = Math.max(0, this.timeRemaining - dt);
           const curSec = Math.ceil(this.timeRemaining);
@@ -505,6 +605,7 @@
           player: this.player,
           ruleState: this.ruleState,
           hazardState: this.hazardState,
+          masterGateState: this.masterGateState,
           timeSec: now / 1000,
           status: this.status
         });

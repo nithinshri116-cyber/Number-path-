@@ -73,6 +73,9 @@
             <span>▶</span>
             <span id="menu-continue-label">Play Level 1</span>
           </button>
+          <button id="btn-menu-final-challenge" class="intro-btn menu-final-btn" type="button">
+            <span>👑 Final Challenge</span>
+          </button>
           <button id="btn-menu-howto" class="pill-btn" type="button">How to Play</button>
           <button id="btn-menu-sound" class="pill-btn" type="button">🔊 Sound: ON</button>
           <button id="btn-menu-intro" class="pill-btn" type="button">← Intro</button>
@@ -226,6 +229,42 @@
               <button id="btn-rule-continue" class="rule-change-btn" type="button">
                 Got it! (Newly valid tiles highlighted)
               </button>
+            </div>
+          </div>
+
+          <!-- NUMBER MASTER GATE — 3-Stage Final Challenge Overlay -->
+          <div id="overlay-master-gate" class="stage-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="master-gate-title">
+            <div class="overlay-card master-gate-card">
+              <span class="master-gate-kicker">👑 FINAL CHALLENGE · UNLOCK EXIT</span>
+              <h2 id="master-gate-title">NUMBER MASTER GATE</h2>
+
+              <div id="master-gate-seals" class="master-gate-seals" aria-label="Gate Seals Progress">
+                <div class="gate-seal is-active" data-seal="0">
+                  <span class="gate-seal-icon">🔒</span>
+                  <span class="gate-seal-label">1. Even</span>
+                </div>
+                <div class="gate-seal" data-seal="1">
+                  <span class="gate-seal-icon">🔒</span>
+                  <span class="gate-seal-label">2. Multiply</span>
+                </div>
+                <div class="gate-seal" data-seal="2">
+                  <span class="gate-seal-icon">🔒</span>
+                  <span class="gate-seal-label">3. Prime</span>
+                </div>
+              </div>
+
+              <h3 id="master-gate-stage-title" class="master-gate-stage-title">Stage 1 · Even-Number Seal</h3>
+              <p id="master-gate-prompt" class="master-gate-prompt">Select the EVEN number to unlock Seal 1:</p>
+              <p id="master-gate-hint" class="master-gate-hint">Even numbers divide evenly by 2.</p>
+
+              <div class="master-gate-choices">
+                <button id="btn-gate-choice-0" class="gate-choice-btn" type="button">17</button>
+                <button id="btn-gate-choice-1" class="gate-choice-btn" type="button">24</button>
+                <button id="btn-gate-choice-2" class="gate-choice-btn" type="button">31</button>
+                <button id="btn-gate-choice-3" class="gate-choice-btn" type="button">45</button>
+              </div>
+
+              <p id="master-gate-feedback" class="master-gate-feedback" aria-live="polite"></p>
             </div>
           </div>
         </div>

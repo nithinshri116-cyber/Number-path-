@@ -96,6 +96,8 @@
       this.dangerWarnings = [];
       this.ruleWave = null;
       this.successWave = null;
+      this.masterGateOpening = null;
+      this.finalSuccess = null;
       this.particles = [];
       this.floatingTexts = [];
       this.metrics = null;
@@ -219,6 +221,34 @@
       });
     }
 
+    triggerMasterGateOpening(r, c) {
+      this.masterGateOpening = { r, c, life: 1.15, maxLife: 1.15 };
+      this.ruleWave = { r, c, life: 1.1, maxLife: 1.1 };
+      const colors = ["#fde047", "#38bdf8", "#34d399", "#f472b6"];
+      colors.forEach((col) => {
+        this.spawnBurst(r, c, col, 14);
+      });
+      this.spawnFloatingText(r, c, "🔓 GATE OPEN!", "#fde047");
+    }
+
+    triggerFinalSuccessCelebration(r, c) {
+      this.finalSuccess = { r, c, life: 1.5, maxLife: 1.5 };
+      this.triggerSuccessCelebration(r, c);
+      if (this.metrics) {
+        const { rows, cols } = this.metrics;
+        const corners = [
+          [0, 0],
+          [0, cols - 1],
+          [rows - 1, 0],
+          [rows - 1, cols - 1]
+        ];
+        corners.forEach(([cr, cc], idx) => {
+          const palette = ["#fde047", "#34d399", "#38bdf8", "#c084fc"];
+          this.spawnBurst(cr, cc, palette[idx % palette.length], 10);
+        });
+      }
+    }
+
     spawnBurst(r, c, color, count = 14) {
       if (!this.metrics) return;
       const center = this.metrics.cellCenter(r, c);
@@ -259,6 +289,8 @@
       this.dangerWarnings = [];
       this.ruleWave = null;
       this.successWave = null;
+      this.masterGateOpening = null;
+      this.finalSuccess = null;
       this.shakeTimer = 0;
     }
 
@@ -273,6 +305,14 @@
       if (this.successWave) {
         this.successWave.life -= dt;
         if (this.successWave.life <= 0) this.successWave = null;
+      }
+      if (this.masterGateOpening) {
+        this.masterGateOpening.life -= dt;
+        if (this.masterGateOpening.life <= 0) this.masterGateOpening = null;
+      }
+      if (this.finalSuccess) {
+        this.finalSuccess.life -= dt;
+        if (this.finalSuccess.life <= 0) this.finalSuccess = null;
       }
       for (let i = this.dangerWarnings.length - 1; i >= 0; i -= 1) {
         this.dangerWarnings[i].life -= dt;
@@ -343,7 +383,7 @@
     }
 
     render(state) {
-      const { level, player, ruleState, hazardState, timeSec, status } = state;
+      const { level, player, ruleState, hazardState, masterGateState, timeSec, status } = state;
       const ctx = this.ctx;
       const metrics = this.computeMetrics(level);
       const { cellSize } = metrics;
@@ -465,8 +505,17 @@
             ctx.stroke();
             ctx.setLineDash([]);
           } else if (isExit) {
-            // EXIT Tile (Unlocked vs Locked)
-            if (goalUnlocked) {
+            // EXIT Tile (Unlocked vs Master Gate Sealed vs Locked)
+            const gateSealed = masterGateState && !masterGateState.unlocked;
+            if (gateSealed) {
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#6d28d9",
+                bottom: "#3b0764",
+                lip: "#1e0538",
+                border: "#fde047",
+                borderWidth: 2.4
+              });
+            } else if (goalUnlocked) {
               drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
                 top: "#34d399",
                 bottom: "#059669",
@@ -995,24 +1044,54 @@
 
           // EXIT Tile Label
           if (isExit) {
+            const gateSealed = masterGateState && !masterGateState.unlocked;
             ctx.save();
-            const pulse = goalUnlocked ? 1 + Math.sin(timeSec * 4.5) * 0.06 : 1;
-            ctx.translate(center.x, center.y - 2);
-            ctx.scale(pulse, pulse);
-            if (goalUnlocked) {
-              ctx.fillStyle = "#ecfdf5";
-              ctx.font = "900 " + Math.max(12, Math.floor(cellSize * 0.25)) + "px sans-serif";
+            if (gateSealed) {
+              const gPulse = 1 + Math.sin(timeSec * 5) * 0.05;
+              ctx.translate(center.x, center.y - 4);
+              ctx.scale(gPulse, gPulse);
+              ctx.fillStyle = "#fef08a";
+              ctx.font = "900 " + Math.max(9, Math.floor(cellSize * 0.2)) + "px sans-serif";
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
-              ctx.fillText("EXIT", 0, 0);
+              ctx.fillText("👑 GATE", 0, -2);
+              ctx.restore();
+
+              // Draw 3 seal progress crystals on the locked Master Gate tile
+              ctx.save();
+              const stages = masterGateState.stages || [];
+              const spacing = Math.max(8, cellSize * 0.22);
+              stages.forEach((st, idx) => {
+                const sx = center.x + (idx - 1) * spacing;
+                const sy = pos.y + cellSize - Math.max(11, cellSize * 0.19);
+                ctx.beginPath();
+                ctx.arc(sx, sy, Math.max(3, cellSize * 0.065), 0, Math.PI * 2);
+                ctx.fillStyle = st.solved ? "#34d399" : "#f59e0b";
+                ctx.fill();
+                ctx.strokeStyle = "#fffbeb";
+                ctx.lineWidth = 1.1;
+                ctx.stroke();
+              });
+              ctx.restore();
             } else {
-              ctx.fillStyle = "#cbd5e1";
-              ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.2)) + "px sans-serif";
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              ctx.fillText("🔒 EXIT", 0, 0);
+              const pulse = goalUnlocked ? 1 + Math.sin(timeSec * 4.5) * 0.06 : 1;
+              ctx.translate(center.x, center.y - 2);
+              ctx.scale(pulse, pulse);
+              if (goalUnlocked) {
+                ctx.fillStyle = "#ecfdf5";
+                ctx.font = "900 " + Math.max(12, Math.floor(cellSize * 0.25)) + "px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("EXIT", 0, 0);
+              } else {
+                ctx.fillStyle = "#cbd5e1";
+                ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.2)) + "px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("🔒 EXIT", 0, 0);
+              }
+              ctx.restore();
             }
-            ctx.restore();
           }
 
           // Number Tile Numeral & Completed/Invalid Badge
@@ -1269,6 +1348,71 @@
         ctx.beginPath();
         ctx.arc(sCenter.x, sCenter.y, radius * 0.65, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
+      }
+
+      // Render Number Master Gate Opening Doors + Light Beam Animation
+      if (this.masterGateOpening) {
+        const progress = 1 - this.masterGateOpening.life / this.masterGateOpening.maxLife;
+        const gPos = metrics.cellTopLeft(this.masterGateOpening.r, this.masterGateOpening.c);
+        const gCenter = metrics.cellCenter(this.masterGateOpening.r, this.masterGateOpening.c);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const halfW = cellSize * 0.48;
+        const slideOffset = eased * halfW * 1.15;
+        const doorW = Math.max(2, halfW * (1 - eased * 0.85));
+
+        ctx.save();
+        // Vertical golden light shaft from unlocked gate
+        const beamGrad = ctx.createRadialGradient(
+          gCenter.x,
+          gCenter.y,
+          4,
+          gCenter.x,
+          gCenter.y,
+          cellSize * (0.7 + eased * 1.3)
+        );
+        beamGrad.addColorStop(0, "rgba(254, 240, 138, 0.85)");
+        beamGrad.addColorStop(0.5, "rgba(52, 211, 153, 0.4)");
+        beamGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.arc(gCenter.x, gCenter.y, cellSize * (0.7 + eased * 1.3), 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sliding left & right golden armored gate doors
+        ctx.fillStyle = "rgba(109, 40, 217, 0.92)";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2;
+        drawRoundedRect(ctx, gPos.x + 2 - slideOffset, gPos.y + 4, doorW, cellSize - 10, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        drawRoundedRect(
+          ctx,
+          gPos.x + cellSize - 2 - doorW + slideOffset,
+          gPos.y + 4,
+          doorW,
+          cellSize - 10,
+          5
+        );
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Render Final Victory Multi-Ring Radiance
+      if (this.finalSuccess) {
+        const progress = 1 - this.finalSuccess.life / this.finalSuccess.maxLife;
+        const fCenter = metrics.cellCenter(this.finalSuccess.r, this.finalSuccess.c);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.8);
+        [0.45, 0.78, 1.12].forEach((mult, idx) => {
+          ctx.strokeStyle = ["#fde047", "#34d399", "#38bdf8"][idx];
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(fCenter.x, fCenter.y, progress * this.logicalSize * mult, 0, Math.PI * 2);
+          ctx.stroke();
+        });
         ctx.restore();
       }
 

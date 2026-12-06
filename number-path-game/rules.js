@@ -1176,6 +1176,102 @@
     return { level, repaired: true, verification: finalCheck };
   }
 
+  // ========================================================================
+  // NUMBER MASTER GATE — 3-Stage Final Boss Challenge
+  // ========================================================================
+
+  function createMasterGateState(level) {
+    if (!level || !level.masterGate || !Array.isArray(level.masterGate.stages)) {
+      return null;
+    }
+    return {
+      enabled: true,
+      name: level.masterGate.name || "NUMBER MASTER GATE",
+      bonusPoints: level.masterGate.bonusPoints || 500,
+      unlocked: false,
+      active: false,
+      stageIndex: 0,
+      mistakes: 0,
+      stages: level.masterGate.stages.map((s) => ({
+        stage: s.stage,
+        type: s.type,
+        title: s.title,
+        prompt: s.prompt,
+        hint: s.hint,
+        left: s.left,
+        right: s.right,
+        choices: s.choices.slice(),
+        answer: s.answer,
+        bonusPoints: s.bonusPoints || 150,
+        solved: false
+      }))
+    };
+  }
+
+  function cloneMasterGateState(mgState) {
+    if (!mgState) return null;
+    return {
+      ...mgState,
+      stages: mgState.stages.map((s) => ({
+        ...s,
+        choices: s.choices.slice()
+      }))
+    };
+  }
+
+  function evaluateMasterGateAnswer(mgState, ruleState, choiceValue) {
+    if (!mgState || mgState.unlocked || mgState.stageIndex >= mgState.stages.length) {
+      return { ok: false, reason: "Gate already unlocked." };
+    }
+    const stage = mgState.stages[mgState.stageIndex];
+    let valid = false;
+    let wrongReason = "Not valid for this gate seal.";
+
+    if (stage.type === "EVEN") {
+      valid = isEven(choiceValue);
+      wrongReason = choiceValue + " is odd! Choose an EVEN number (divisible by 2).";
+    } else if (stage.type === "MULTIPLICATION") {
+      valid = choiceValue === stage.left * stage.right;
+      wrongReason = stage.left + " × " + stage.right + " ≠ " + choiceValue + "!";
+    } else if (stage.type === "PRIME") {
+      valid = isPrime(choiceValue);
+      wrongReason = choiceValue + " is not prime! Choose a number with only 1 and itself as factors.";
+    }
+
+    if (!valid) {
+      mgState.mistakes += 1;
+      const penalty = 50;
+      if (ruleState) {
+        ruleState.score = Math.max(0, ruleState.score - penalty);
+      }
+      return {
+        ok: false,
+        penalty,
+        reason: wrongReason
+      };
+    }
+
+    stage.solved = true;
+    let pointsAwarded = stage.bonusPoints || 150;
+    mgState.stageIndex += 1;
+    const allUnlocked = mgState.stageIndex >= mgState.stages.length;
+    if (allUnlocked) {
+      mgState.unlocked = true;
+      mgState.active = false;
+      pointsAwarded += mgState.bonusPoints || 500;
+    }
+    if (ruleState) {
+      ruleState.score += pointsAwarded;
+    }
+
+    return {
+      ok: true,
+      stageNumber: stage.stage || mgState.stageIndex,
+      pointsAwarded,
+      allUnlocked
+    };
+  }
+
   NumberPath.Rules = {
     DEFAULT_PENALTY_CONFIG,
     // Reusable mathematical rule functions
@@ -1221,6 +1317,10 @@
     formatTileValue,
     generateValidValueForRule,
     verifyLevelSolvable,
-    ensureSolvableLevel
+    ensureSolvableLevel,
+    // Number Master Gate helpers
+    createMasterGateState,
+    cloneMasterGateState,
+    evaluateMasterGateAnswer
   };
 })(window);

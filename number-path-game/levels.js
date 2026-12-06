@@ -385,6 +385,44 @@
           { r: 4, c: 7, dr: -1, dc: 0, symbol: "↑" },
           { r: 0, c: 5, dr: 0, dc: 1, symbol: "→" }
         ]
+      },
+      masterGate: {
+        name: "NUMBER MASTER GATE",
+        bonusPoints: 500,
+        stages: [
+          {
+            stage: 1,
+            type: "EVEN",
+            title: "Stage 1 · Even-Number Seal",
+            prompt: "Select the EVEN number to unlock Seal 1:",
+            hint: "Even numbers divide evenly by 2 (0, 2, 4, 6, 8...).",
+            choices: [17, 24, 31, 45],
+            answer: 24,
+            bonusPoints: 150
+          },
+          {
+            stage: 2,
+            type: "MULTIPLICATION",
+            title: "Stage 2 · Multiplication Seal",
+            prompt: "Solve 7 × 8 = ? to unlock Seal 2:",
+            hint: "Multiply 7 × 8 to open the second lock.",
+            left: 7,
+            right: 8,
+            choices: [48, 54, 56, 64],
+            answer: 56,
+            bonusPoints: 200
+          },
+          {
+            stage: 3,
+            type: "PRIME",
+            title: "Stage 3 · Prime-Number Seal",
+            prompt: "Select the PRIME number to break Seal 3:",
+            hint: "Prime numbers > 1 divide only by 1 and themselves.",
+            choices: [21, 27, 29, 35],
+            answer: 29,
+            bonusPoints: 250
+          }
+        ]
       }
     }
   ];

@@ -134,6 +134,25 @@
         });
       });
     }
+
+    playMasterGateSeal(stageNumber = 1) {
+      const base = 440 + stageNumber * 110;
+      this._playTone({ freq: base, endFreq: base * 1.5, type: "sine", duration: 0.18, volume: 0.14 });
+      this._playTone({ freq: base * 1.5, type: "triangle", duration: 0.18, volume: 0.1, delay: 0.08 });
+    }
+
+    playMasterGateOpen() {
+      const chord = [392.0, 523.25, 659.25, 783.99, 1046.5, 1318.51];
+      chord.forEach((freq, i) => {
+        this._playTone({
+          freq,
+          type: i % 2 === 0 ? "triangle" : "sine",
+          duration: i === chord.length - 1 ? 0.52 : 0.22,
+          volume: 0.15,
+          delay: i * 0.075
+        });
+      });
+    }
   }
 
   NumberPath.Audio = SoundEngine;

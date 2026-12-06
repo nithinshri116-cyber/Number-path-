@@ -254,6 +254,7 @@
 
         mainMenuScreen: document.getElementById("main-menu-screen"),
         btnMenuContinue: document.getElementById("btn-menu-continue"),
+        btnMenuFinalChallenge: document.getElementById("btn-menu-final-challenge"),
         menuContinueLabel: document.getElementById("menu-continue-label"),
         btnMenuHowTo: document.getElementById("btn-menu-howto"),
         btnMenuSound: document.getElementById("btn-menu-sound"),
@@ -315,6 +316,19 @@
         defeatReason: document.getElementById("defeat-reason"),
         btnDefeatUndo: document.getElementById("btn-defeat-undo"),
         btnDefeatRestart: document.getElementById("btn-defeat-restart"),
+
+        overlayMasterGate: document.getElementById("overlay-master-gate"),
+        masterGateSeals: document.getElementById("master-gate-seals"),
+        masterGateStageTitle: document.getElementById("master-gate-stage-title"),
+        masterGatePrompt: document.getElementById("master-gate-prompt"),
+        masterGateHint: document.getElementById("master-gate-hint"),
+        masterGateFeedback: document.getElementById("master-gate-feedback"),
+        btnGateChoices: [
+          document.getElementById("btn-gate-choice-0"),
+          document.getElementById("btn-gate-choice-1"),
+          document.getElementById("btn-gate-choice-2"),
+          document.getElementById("btn-gate-choice-3")
+        ],
 
         modalHowTo: document.getElementById("modal-howto"),
         btnCloseHowTo: document.getElementById("btn-close-howto")
@@ -407,6 +421,23 @@
         this.hideIntro();
         this.callbacks.onSelectLevel(targetIdx);
         if (this.callbacks.onPlayFromIntro) this.callbacks.onPlayFromIntro();
+      });
+      if (this.els.btnMenuFinalChallenge) {
+        this.els.btnMenuFinalChallenge.addEventListener("click", () => {
+          this.hideMainMenu();
+          this.hideIntro();
+          if (this.callbacks.onPlayFinalChallenge) {
+            this.callbacks.onPlayFinalChallenge();
+          }
+        });
+      }
+      this.els.btnGateChoices.forEach((btn) => {
+        if (!btn) return;
+        btn.addEventListener("click", () => {
+          if (this.callbacks.onMasterGateChoice) {
+            this.callbacks.onMasterGateChoice(Number(btn.dataset.value));
+          }
+        });
       });
       this.els.btnMenuHowTo.addEventListener("click", () => this.openHowToModal());
       this.els.btnMenuSound.addEventListener("click", () => this.callbacks.onToggleMute());
@@ -707,22 +738,81 @@
       this.els.overlayVictory.classList.add("hidden");
       this.els.overlayDefeat.classList.add("hidden");
       this.hideRuleChange();
+      this.hideMasterGate();
     }
 
-    showVictory({ stars, score, moves, par, hasNext, isTutorial }) {
+    isMasterGateOpen() {
+      return Boolean(
+        this.els.overlayMasterGate && !this.els.overlayMasterGate.classList.contains("hidden")
+      );
+    }
+
+    showMasterGate(mgState, feedback = "", isError = false) {
+      if (!this.els.overlayMasterGate || !mgState) return;
+      this.updateMasterGate(mgState, feedback, isError);
+      this.els.overlayMasterGate.classList.remove("hidden");
+    }
+
+    updateMasterGate(mgState, feedback = "", isError = false) {
+      if (!mgState) return;
+      const sealEls = this.els.masterGateSeals
+        ? this.els.masterGateSeals.querySelectorAll(".gate-seal")
+        : [];
+      mgState.stages.forEach((st, idx) => {
+        const el = sealEls[idx];
+        if (!el) return;
+        el.classList.toggle("is-solved", Boolean(st.solved));
+        el.classList.toggle("is-active", !st.solved && idx === mgState.stageIndex);
+        const icon = el.querySelector(".gate-seal-icon");
+        if (icon) icon.textContent = st.solved ? "🔓" : idx === mgState.stageIndex ? "⚡" : "🔒";
+      });
+
+      const activeStage =
+        mgState.stages[Math.min(mgState.stageIndex, mgState.stages.length - 1)];
+      if (activeStage) {
+        this.els.masterGateStageTitle.textContent = activeStage.title;
+        this.els.masterGatePrompt.textContent = activeStage.prompt;
+        this.els.masterGateHint.textContent = activeStage.hint;
+        activeStage.choices.forEach((val, idx) => {
+          const btn = this.els.btnGateChoices[idx];
+          if (!btn) return;
+          btn.textContent = String(val);
+          btn.dataset.value = String(val);
+        });
+      }
+      if (this.els.masterGateFeedback) {
+        this.els.masterGateFeedback.textContent = feedback || "";
+        this.els.masterGateFeedback.className =
+          "master-gate-feedback " + (feedback ? (isError ? "is-err" : "is-ok") : "");
+      }
+    }
+
+    hideMasterGate() {
+      if (this.els.overlayMasterGate) {
+        this.els.overlayMasterGate.classList.add("hidden");
+      }
+    }
+
+    showVictory({ stars, score, moves, par, hasNext, isTutorial, customTitle, customSubtitle }) {
       const filled = "★".repeat(stars);
       const empty = "☆".repeat(3 - stars);
       this.els.victoryStars.textContent = filled + empty;
       if (this.els.victoryTitle) {
-        this.els.victoryTitle.textContent = isTutorial
+        this.els.victoryTitle.textContent = customTitle
+          ? customTitle
+          : isTutorial
           ? "Tutorial Complete!"
           : hasNext
           ? "Path Complete!"
           : "Ultimate Victory!";
       }
-      this.els.victorySubtitle.textContent =
-        "Solved in " + moves + " moves (Par " + par + ") · Score: " + score.toLocaleString() + " pts";
+      this.els.victorySubtitle.textContent = customSubtitle
+        ? customSubtitle
+        : "Solved in " + moves + " moves (Par " + par + ") · Score: " + score.toLocaleString() + " pts";
       this.els.btnVictoryNext.textContent = hasNext ? "Next Level →" : "All Levels Clear!";
+      this.els.btnVictoryNext.disabled = !hasNext;
+      this.els.overlayVictory.classList.remove("hidden");
+    }
       this.els.btnVictoryNext.disabled = !hasNext;
       this.els.overlayVictory.classList.remove("hidden");
     }
