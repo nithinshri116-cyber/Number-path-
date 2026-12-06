@@ -29,6 +29,8 @@
         onRestart: () => this.restartLevel(),
         onToggleMute: () => this.toggleMute(),
         onProgressReset: () => this._syncHUD(),
+        onPlayFromIntro: () => this.audio.playCollect(2),
+        onEnterGame: () => this.board.resize(),
         getCurrentLevelIndex: () => this.currentLevelIndex
       });
 
@@ -71,6 +73,7 @@
     }
 
     restartLevel() {
+      if (this.ui.isIntroVisible()) return;
       this.loadLevel(this.currentLevelIndex);
     }
 
@@ -88,7 +91,7 @@
     }
 
     undo() {
-      if (this.ui.isModalOpen()) return;
+      if (this.ui.isModalOpen() || this.ui.isIntroVisible()) return;
       if (this.history.length === 0) return;
 
       const snap = this.history.pop();
@@ -111,7 +114,7 @@
     }
 
     tryMove(dr, dc) {
-      if (this.ui.isModalOpen()) return;
+      if (this.ui.isModalOpen() || this.ui.isIntroVisible()) return;
       if (this.status !== "playing") return;
 
       const lvl = this.level;

@@ -8,6 +8,54 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Game Introduction Screen -->
+  <section id="intro-screen" class="intro-screen" aria-label="Game Introduction">
+    <canvas id="intro-bg-canvas" class="intro-bg-canvas" aria-hidden="true"></canvas>
+    <div class="intro-vignette" aria-hidden="true"></div>
+
+    <div class="intro-card">
+      <div class="intro-logo-wrap">
+        <span class="intro-spark spark-a" aria-hidden="true">✦</span>
+        <span class="intro-spark spark-b" aria-hidden="true">✦</span>
+        <img src="assets/logo.svg" alt="Number Path Logo" class="intro-logo" />
+      </div>
+
+      <h1 class="intro-title">NUMBER PATH</h1>
+      <p class="intro-subtitle">Think Smart. Follow the Numbers. Reach the Exit.</p>
+
+      <div class="intro-tile-strip" aria-hidden="true">
+        <span class="mini-tile tile-cyan">1</span>
+        <span class="mini-arrow">➜</span>
+        <span class="mini-tile tile-violet">2</span>
+        <span class="mini-arrow">➜</span>
+        <span class="mini-tile tile-amber">3</span>
+        <span class="mini-arrow">➜</span>
+        <span class="mini-tile tile-emerald">EXIT</span>
+      </div>
+
+      <div class="intro-actions">
+        <button id="btn-intro-play" class="intro-btn intro-btn-play" type="button">
+          <span class="btn-icon">▶</span>
+          <span>Play Game</span>
+        </button>
+
+        <div class="intro-actions-row">
+          <button id="btn-intro-levels" class="intro-btn intro-btn-levels" type="button">
+            <span>▦ Level Selection</span>
+          </button>
+          <button id="btn-intro-howto" class="intro-btn intro-btn-howto" type="button">
+            <span>? How to Play</span>
+          </button>
+        </div>
+
+        <button id="btn-intro-sound" class="intro-btn intro-btn-sound" type="button" aria-pressed="false">
+          <span id="intro-sound-icon">🔊</span>
+          <span id="intro-sound-label">Sound: ON</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
   <div class="app-shell">
     <!-- Top Navigation / HUD Header -->
     <header class="top-bar">
@@ -29,6 +77,7 @@
       </div>
 
       <div class="header-actions">
+        <button id="btn-home" class="pill-btn" type="button">Menu</button>
         <button id="btn-levels" class="pill-btn" type="button">Levels</button>
         <button id="btn-how-to" class="pill-btn" type="button">How to Play</button>
         <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
