@@ -129,30 +129,51 @@
   </section>
 
   <div class="app-shell">
-    <!-- Top Navigation / HUD Header -->
-    <header class="top-bar">
-      <div class="brand">
-        <img src="assets/logo.svg" alt="Number Path Logo" class="brand-logo" />
-        <div class="brand-text">
-          <h1>Number Path</h1>
-          <span class="brand-subtitle">Logic Grid Puzzle</span>
+    <!-- Top Section: Navigation & Key Telemetry (Level, Score, Timer, Lives) -->
+    <header class="top-bar top-hud">
+      <div class="top-bar-row">
+        <div class="brand">
+          <img src="assets/logo.svg" alt="Number Path Logo" class="brand-logo" />
+          <div class="brand-text">
+            <h1>Number Path</h1>
+            <span class="brand-subtitle">Logic Grid Puzzle</span>
+          </div>
+        </div>
+
+        <div class="level-banner">
+          <button id="btn-prev-level" class="icon-btn" title="Previous Level" aria-label="Previous Level">&#9664;</button>
+          <div class="level-title-group">
+            <span id="hud-level-badge" class="level-badge">LEVEL 1 / 5</span>
+            <span id="hud-level-name" class="level-name">First Steps</span>
+          </div>
+          <button id="btn-next-level" class="icon-btn" title="Next Level" aria-label="Next Level">&#9654;</button>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-home" class="pill-btn" type="button">Intro</button>
+          <button id="btn-levels" class="pill-btn" type="button">Main Menu</button>
+          <button id="btn-how-to" class="pill-btn" type="button">How to Play</button>
+          <button id="btn-mute" class="pill-btn sound-toggle-pill" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊 Sound: ON</button>
         </div>
       </div>
 
-      <div class="level-banner">
-        <button id="btn-prev-level" class="icon-btn" title="Previous Level" aria-label="Previous Level">&#9664;</button>
-        <div class="level-title-group">
-          <span id="hud-level-badge" class="level-badge">LEVEL 1 / 5</span>
-          <span id="hud-level-name" class="level-name">First Steps</span>
+      <div class="top-metrics-bar" role="status" aria-label="Player Telemetry">
+        <div class="top-metric-pill">
+          <span class="stat-label">Score</span>
+          <span id="stat-score" class="stat-value">0</span>
         </div>
-        <button id="btn-next-level" class="icon-btn" title="Next Level" aria-label="Next Level">&#9654;</button>
-      </div>
-
-      <div class="header-actions">
-        <button id="btn-home" class="pill-btn" type="button">Intro</button>
-        <button id="btn-levels" class="pill-btn" type="button">Main Menu</button>
-        <button id="btn-how-to" class="pill-btn" type="button">How to Play</button>
-        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+        <div class="top-metric-pill">
+          <span class="stat-label">Timer</span>
+          <span id="stat-time" class="stat-value">∞</span>
+        </div>
+        <div class="top-metric-pill">
+          <span class="stat-label">Lives</span>
+          <span id="stat-lives" class="stat-value stat-lives">♥♥♥</span>
+        </div>
+        <div class="top-metric-pill">
+          <span class="stat-label">Checkpoints</span>
+          <span id="stat-checkpoints" class="stat-value">0 / 2</span>
+        </div>
       </div>
     </header>
 
@@ -235,6 +256,21 @@
             </div>
           </div>
 
+          <!-- Pause Overlay -->
+          <div id="overlay-pause" class="stage-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+            <div class="overlay-card pause-card">
+              <div class="pause-icon">⏸</div>
+              <h2 id="pause-title">GAME PAUSED</h2>
+              <p id="pause-subtitle" class="overlay-subtitle">Timer &amp; movement paused. Take your time!</p>
+              <div class="overlay-actions overlay-actions-wrap">
+                <button id="btn-pause-resume" class="btn-primary" type="button">▶ Resume</button>
+                <button id="btn-pause-sound" class="btn-secondary" type="button">🔊 Sound: ON</button>
+                <button id="btn-pause-restart" class="btn-secondary" type="button">↻ Restart</button>
+                <button id="btn-pause-menu" class="btn-secondary" type="button">Main Menu</button>
+              </div>
+            </div>
+          </div>
+
           <!-- NUMBER MASTER GATE — 3-Stage Final Challenge Overlay -->
           <div id="overlay-master-gate" class="stage-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="master-gate-title">
             <div class="overlay-card master-gate-card">
@@ -293,16 +329,8 @@
           </div>
         </section>
 
-        <!-- Stats Card -->
-        <section class="panel-card stats-card">
-          <div class="stat-item">
-            <span class="stat-label">Score</span>
-            <span id="stat-score" class="stat-value">0</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">Lives</span>
-            <span id="stat-lives" class="stat-value stat-lives">♥♥♥</span>
-          </div>
+        <!-- Secondary Progress Stats Card -->
+        <section class="panel-card stats-card stats-card-compact">
           <div class="stat-item">
             <span class="stat-label">Mistakes</span>
             <span id="stat-mistakes" class="stat-value">0 / 5</span>
@@ -312,41 +340,9 @@
             <span id="stat-moves" class="stat-value">0</span>
           </div>
           <div class="stat-item">
-            <span class="stat-label">Time</span>
-            <span id="stat-time" class="stat-value">∞</span>
-          </div>
-          <div class="stat-item stat-item-wide">
-            <span class="stat-label">Checkpoints</span>
-            <span id="stat-checkpoints" class="stat-value">0 / 2</span>
-          </div>
-          <div class="stat-item">
             <span class="stat-label">Best</span>
             <span id="stat-best" class="stat-value">—</span>
           </div>
-        </section>
-
-        <!-- Action Buttons -->
-        <section class="panel-card actions-card">
-          <button id="btn-undo" class="action-btn" type="button" title="Undo Move (Z)">
-            <span>↶ Undo</span>
-            <kbd>Z</kbd>
-          </button>
-          <button id="btn-restart" class="action-btn" type="button" title="Restart Level (R)">
-            <span>↻ Restart</span>
-            <kbd>R</kbd>
-          </button>
-        </section>
-
-        <!-- On-screen Directional Pad (useful on touchscreens & mouse play) -->
-        <section class="panel-card dpad-card" aria-label="Directional Controls">
-          <div class="dpad-grid">
-            <button id="dpad-up" class="dpad-btn dpad-up" type="button" aria-label="Move Up">▲</button>
-            <button id="dpad-left" class="dpad-btn dpad-left" type="button" aria-label="Move Left">◀</button>
-            <div class="dpad-center" aria-hidden="true"></div>
-            <button id="dpad-right" class="dpad-btn dpad-right" type="button" aria-label="Move Right">▶</button>
-            <button id="dpad-down" class="dpad-btn dpad-down" type="button" aria-label="Move Down">▼</button>
-          </div>
-          <p class="controls-hint">Use <kbd>WASD</kbd> / <kbd>Arrows</kbd>, swipe, or click adjacent tiles.</p>
         </section>
 
         <!-- Compact Tile & State Legend -->
@@ -364,6 +360,39 @@
         </section>
       </aside>
     </main>
+
+    <!-- Bottom HUD Section: Movement Controls & Pause / Restart / Hint / Undo -->
+    <footer class="bottom-hud" aria-label="Player Controls &amp; Actions">
+      <div class="bottom-hud-dpad">
+        <div class="dpad-grid dpad-grid-dock">
+          <button id="dpad-up" class="dpad-btn dpad-up" type="button" aria-label="Move Up">▲</button>
+          <button id="dpad-left" class="dpad-btn dpad-left" type="button" aria-label="Move Left">◀</button>
+          <div class="dpad-center" aria-hidden="true"></div>
+          <button id="dpad-right" class="dpad-btn dpad-right" type="button" aria-label="Move Right">▶</button>
+          <button id="dpad-down" class="dpad-btn dpad-down" type="button" aria-label="Move Down">▼</button>
+        </div>
+        <p class="controls-hint">Move: <kbd>WASD</kbd> / <kbd>Arrows</kbd>, swipe, or tap tiles</p>
+      </div>
+
+      <div class="bottom-hud-actions">
+        <button id="btn-pause" class="action-btn action-btn-pause" type="button" title="Pause Game (P)">
+          <span>⏸ Pause</span>
+          <kbd>P</kbd>
+        </button>
+        <button id="btn-hint" class="action-btn action-btn-hint" type="button" title="Show Hint (H)">
+          <span>💡 Hint</span>
+          <kbd>H</kbd>
+        </button>
+        <button id="btn-undo" class="action-btn" type="button" title="Undo Move (Z)">
+          <span>↶ Undo</span>
+          <kbd>Z</kbd>
+        </button>
+        <button id="btn-restart" class="action-btn action-btn-restart" type="button" title="Restart Level (R)">
+          <span>↻ Restart</span>
+          <kbd>R</kbd>
+        </button>
+      </div>
+    </footer>
   </div>
 
   <!-- How to Play Modal -->

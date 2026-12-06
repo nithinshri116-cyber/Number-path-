@@ -302,6 +302,14 @@
 
         btnUndo: document.getElementById("btn-undo"),
         btnRestart: document.getElementById("btn-restart"),
+        btnPause: document.getElementById("btn-pause"),
+        btnHint: document.getElementById("btn-hint"),
+
+        overlayPause: document.getElementById("overlay-pause"),
+        btnPauseResume: document.getElementById("btn-pause-resume"),
+        btnPauseSound: document.getElementById("btn-pause-sound"),
+        btnPauseRestart: document.getElementById("btn-pause-restart"),
+        btnPauseMenu: document.getElementById("btn-pause-menu"),
 
         toast: document.getElementById("game-toast"),
 
@@ -474,7 +482,37 @@
       this.els.btnNextLevel.addEventListener("click", () => this.callbacks.onNextLevel());
       this.els.btnUndo.addEventListener("click", () => this.callbacks.onUndo());
       this.els.btnRestart.addEventListener("click", () => this.callbacks.onRestart());
+      if (this.els.btnPause) {
+        this.els.btnPause.addEventListener("click", () => {
+          if (this.callbacks.onTogglePause) this.callbacks.onTogglePause();
+        });
+      }
+      if (this.els.btnHint) {
+        this.els.btnHint.addEventListener("click", () => {
+          if (this.callbacks.onHint) this.callbacks.onHint();
+        });
+      }
+      if (this.els.btnPauseResume) {
+        this.els.btnPauseResume.addEventListener("click", () => {
+          if (this.callbacks.onTogglePause) this.callbacks.onTogglePause();
+        });
+      }
+      if (this.els.btnPauseSound) {
+        this.els.btnPauseSound.addEventListener("click", () => this.callbacks.onToggleMute());
+      }
+      if (this.els.btnPauseRestart) {
+        this.els.btnPauseRestart.addEventListener("click", () => this.callbacks.onRestart());
+      }
+      if (this.els.btnPauseMenu) {
+        this.els.btnPauseMenu.addEventListener("click", () => this.openMainMenu());
+      }
       this.els.btnMute.addEventListener("click", () => this.callbacks.onToggleMute());
+
+      document.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+        if (!btn || btn.disabled || btn.classList.contains("gate-choice-btn")) return;
+        if (this.callbacks.onButtonClick) this.callbacks.onButtonClick();
+      });
 
       this.els.btnVictoryReplay.addEventListener("click", () => this.callbacks.onRestart());
       this.els.btnVictoryMenu.addEventListener("click", () => this.openMainMenu());
@@ -508,8 +546,13 @@
     }
 
     updateMuteButton(isMuted) {
-      this.els.btnMute.textContent = isMuted ? "🔇" : "🔊";
+      this.els.btnMute.textContent = isMuted ? "🔇 Sound: OFF" : "🔊 Sound: ON";
       this.els.btnMute.title = isMuted ? "Unmute Sound (M)" : "Mute Sound (M)";
+      this.els.btnMute.setAttribute("aria-pressed", String(!isMuted));
+
+      if (this.els.btnPauseSound) {
+        this.els.btnPauseSound.textContent = isMuted ? "🔇 Sound: OFF" : "🔊 Sound: ON";
+      }
 
       if (this.els.btnIntroSound) {
         this.els.introSoundIcon.textContent = isMuted ? "🔇" : "🔊";
@@ -771,8 +814,27 @@
     hideOverlays() {
       this.els.overlayVictory.classList.add("hidden");
       this.els.overlayDefeat.classList.add("hidden");
+      this.hidePause();
       this.hideRuleChange();
       this.hideMasterGate();
+    }
+
+    isPauseOpen() {
+      return Boolean(
+        this.els.overlayPause && !this.els.overlayPause.classList.contains("hidden")
+      );
+    }
+
+    showPause() {
+      if (this.els.overlayPause) {
+        this.els.overlayPause.classList.remove("hidden");
+      }
+    }
+
+    hidePause() {
+      if (this.els.overlayPause) {
+        this.els.overlayPause.classList.add("hidden");
+      }
     }
 
     isMasterGateOpen() {

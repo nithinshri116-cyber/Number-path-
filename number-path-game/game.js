@@ -36,7 +36,10 @@
         onSelectLevel: (idx) => this.loadLevel(idx),
         onUndo: () => this.undo(),
         onRestart: () => this.restartLevel(),
+        onTogglePause: () => this.togglePause(),
+        onHint: () => this.showHint(),
         onToggleMute: () => this.toggleMute(),
+        onButtonClick: () => this.audio.playButtonClick(),
         onProgressReset: () => this.loadLevel(0),
         onLockedClick: () => this.audio.playInvalid(),
         onPlayFromIntro: () => this.audio.playCollect(2),
@@ -55,9 +58,13 @@
         onMove: (dr, dc) => this.tryMove(dr, dc),
         onUndo: () => this.undo(),
         onRestart: () => this.restartLevel(),
+        onPause: () => this.togglePause(),
+        onHint: () => this.showHint(),
         onToggleMute: () => this.toggleMute(),
         onEscape: () => {
-          if (this.ui.isRuleChangeOpen()) {
+          if (this.ui.isPauseOpen()) {
+            this.ui.hidePause();
+          } else if (this.ui.isRuleChangeOpen()) {
             this.ui.hideRuleChange();
           } else if (this.ui.isModalOpen()) {
             this.ui.closeModals();
@@ -127,12 +134,50 @@
 
     restartLevel() {
       if (this.ui.isIntroVisible() || this.ui.isMainMenuVisible()) return;
-      this.loadLevel(this.currentLevelIndex);
+      this.loadLevel(this.currentLevelIndex, { force: true });
     }
 
     toggleMute() {
       const muted = this.audio.toggleMute();
       this.ui.updateMuteButton(muted);
+    }
+
+    togglePause() {
+      if (this.ui.isIntroVisible() || this.ui.isMainMenuVisible() || this.ui.isMasterGateOpen()) return;
+      if (this.status !== "playing") return;
+      if (this.ui.isPauseOpen()) {
+        this.ui.hidePause();
+      } else {
+        this.ui.showPause();
+      }
+    }
+
+    showHint() {
+      if (
+        this.ui.isModalOpen() ||
+        this.ui.isIntroVisible() ||
+        this.ui.isMainMenuVisible() ||
+        this.ui.isRuleChangeOpen() ||
+        this.ui.isMasterGateOpen() ||
+        this.ui.isPauseOpen()
+      ) {
+        return;
+      }
+      if (this.status !== "playing") return;
+      const hint = NumberPath.Rules.getHintNextStep(
+        this.level,
+        { r: this.player.r, c: this.player.c },
+        this.player.moves,
+        this.ruleState,
+        this.hazardState
+      );
+      if (hint.ok && hint.cell) {
+        this.board.triggerHintHighlight(hint.cell.r, hint.cell.c);
+        this.audio.playCollect(3);
+        this.ui.showToast("💡 Hint: " + hint.reason, "success");
+      } else {
+        this.ui.showToast("💡 " + (hint.reason || "Check adjacent valid tiles."), "warning");
+      }
     }
 
     _pushHistory() {
@@ -149,7 +194,8 @@
         this.ui.isModalOpen() ||
         this.ui.isIntroVisible() ||
         this.ui.isMainMenuVisible() ||
-        this.ui.isMasterGateOpen()
+        this.ui.isMasterGateOpen() ||
+        this.ui.isPauseOpen()
       ) {
         return;
       }
@@ -187,7 +233,8 @@
         this.ui.isIntroVisible() ||
         this.ui.isMainMenuVisible() ||
         this.ui.isRuleChangeOpen() ||
-        this.ui.isMasterGateOpen()
+        this.ui.isMasterGateOpen() ||
+        this.ui.isPauseOpen()
       ) {
         return;
       }
@@ -267,7 +314,7 @@
 
           if (penalty.outOfLives || penalty.exceeded) {
             this.status = "defeat";
-            this.audio.playHazardHit();
+            this.audio.playGameOver();
             const defeatReason = penalty.outOfLives
               ? ruleCheck.reason + " No lives remaining!"
               : ruleCheck.reason +
@@ -333,6 +380,7 @@
       const fromPos = { r: this.player.r, c: this.player.c };
       const toPos = { r: nr, c: nc };
       this.player.moveTo(nr, nc);
+      this.board.triggerTileSelection(nr, nc);
 
       // Apply number collection, special tiles & live score updates
       let collectedNow = false;
@@ -390,6 +438,7 @@
         const lifeResult = NumberPath.Rules.applyLifePenalty(this.ruleState, 1);
         if (lifeResult.outOfLives) {
           this.status = "defeat";
+          this.audio.playGameOver();
           this._syncHUD();
           this.ui.showDefeat({
             title: "GAME OVER",
@@ -453,6 +502,25 @@
 
       if (!collectedNow && !hazardOutcome.switchToggled && !specialActivated) {
         this.audio.playStep();
+      }
+
+      // Trigger hazard warning sound if standing near an armed/warning hazard tile
+      if (NumberPath.Hazards.getWarningIndicators) {
+        const warns = NumberPath.Hazards.getWarningIndicators(this.hazardState, this.player.moves);
+        const nearWarn = warns.some(
+          (w) => Math.abs(w.r - nr) + Math.abs(w.c - nc) <= 1
+        );
+        if (nearWarn) {
+          this.audio.playHazardWarning();
+        }
+      }
+
+      // Trigger Exit Opening effect when all checkpoints are completed
+      if (NumberPath.Rules.getCheckpointProgress) {
+        const cpNow = NumberPath.Rules.getCheckpointProgress(this.ruleState, lvl);
+        if ((ruleChangeInfo || (specialActivated && specialActivated.isCheckpoint)) && cpNow.total > 0 && cpNow.completed >= cpNow.total) {
+          this.board.triggerExitUnlock(lvl.goal.r, lvl.goal.c);
+        }
       }
 
       // Synchronously update HUD & displayed rule instruction first
@@ -609,7 +677,8 @@
           !this.ui.isIntroVisible() &&
           !this.ui.isMainMenuVisible() &&
           !this.ui.isRuleChangeOpen() &&
-          !this.ui.isMasterGateOpen()
+          !this.ui.isMasterGateOpen() &&
+          !this.ui.isPauseOpen()
         ) {
           this.timeRemaining = Math.max(0, this.timeRemaining - dt);
           const curSec = Math.ceil(this.timeRemaining);
@@ -619,7 +688,7 @@
           }
           if (this.timeRemaining <= 0) {
             this.status = "defeat";
-            this.audio.playHazardHit();
+            this.audio.playGameOver();
             this.board.triggerErrorShake();
             this._syncHUD();
             this.ui.showDefeat({

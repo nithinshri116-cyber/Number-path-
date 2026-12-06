@@ -7,12 +7,14 @@
   const NumberPath = (global.NumberPath = global.NumberPath || {});
 
   class InputController {
-    constructor({ canvas, board, onMove, onUndo, onRestart, onToggleMute, onEscape, onConfirm, getPlayerPos }) {
+    constructor({ canvas, board, onMove, onUndo, onRestart, onPause, onHint, onToggleMute, onEscape, onConfirm, getPlayerPos }) {
       this.canvas = canvas;
       this.board = board;
       this.onMove = onMove;
       this.onUndo = onUndo;
       this.onRestart = onRestart;
+      this.onPause = onPause;
+      this.onHint = onHint;
       this.onToggleMute = onToggleMute;
       this.onEscape = onEscape;
       this.onConfirm = onConfirm;
@@ -60,6 +62,16 @@
         } else if (key === "r") {
           e.preventDefault();
           this.onRestart();
+        } else if (key === "p") {
+          if (this.onPause) {
+            e.preventDefault();
+            this.onPause();
+          }
+        } else if (key === "h") {
+          if (this.onHint) {
+            e.preventDefault();
+            this.onHint();
+          }
         } else if (key === "m") {
           e.preventDefault();
           this.onToggleMute();

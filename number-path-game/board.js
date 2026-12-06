@@ -99,6 +99,9 @@
       this.masterGateOpening = null;
       this.finalSuccess = null;
       this.hintTile = null;
+      this.tileSelections = [];
+      this.exitOpenAnim = null;
+      this.sentinelVisuals = [];
       this.particles = [];
       this.floatingTexts = [];
       this.metrics = null;
@@ -256,6 +259,17 @@
       this.spawnBurst(r, c, "#38bdf8", 12);
     }
 
+    triggerTileSelection(r, c) {
+      this.tileSelections.push({ r, c, life: 0.38, maxLife: 0.38 });
+    }
+
+    triggerExitUnlock(r, c) {
+      this.exitOpenAnim = { r, c, life: 0.9, maxLife: 0.9 };
+      this.spawnBurst(r, c, "#34d399", 16);
+      this.spawnBurst(r, c, "#fde047", 10);
+      this.spawnFloatingText(r, c, "🔓 EXIT OPEN!", "#34d399");
+    }
+
     spawnBurst(r, c, color, count = 14) {
       if (!this.metrics) return;
       const center = this.metrics.cellCenter(r, c);
@@ -299,6 +313,9 @@
       this.masterGateOpening = null;
       this.finalSuccess = null;
       this.hintTile = null;
+      this.tileSelections = [];
+      this.exitOpenAnim = null;
+      this.sentinelVisuals = [];
       this.shakeTimer = 0;
     }
 
@@ -325,6 +342,16 @@
       if (this.hintTile) {
         this.hintTile.life -= dt;
         if (this.hintTile.life <= 0) this.hintTile = null;
+      }
+      if (this.exitOpenAnim) {
+        this.exitOpenAnim.life -= dt;
+        if (this.exitOpenAnim.life <= 0) this.exitOpenAnim = null;
+      }
+      for (let i = this.tileSelections.length - 1; i >= 0; i -= 1) {
+        this.tileSelections[i].life -= dt;
+        if (this.tileSelections[i].life <= 0) {
+          this.tileSelections.splice(i, 1);
+        }
       }
       for (let i = this.dangerWarnings.length - 1; i >= 0; i -= 1) {
         this.dangerWarnings[i].life -= dt;
@@ -1233,11 +1260,17 @@
         }
       }
 
-      // Draw Patrol Sentinels (Hazard Tiles) on top
-      hazardState.sentinels.forEach((sent) => {
+      // Draw Patrol Sentinels (Hazard Tiles) with smooth motion interpolation
+      hazardState.sentinels.forEach((sent, idx) => {
         const curPos = sent.path[sent.index];
         const nextStep = Hazards.getNextSentinelStep(sent);
-        const curCenter = metrics.cellCenter(curPos[0], curPos[1]);
+        if (!this.sentinelVisuals[idx]) {
+          this.sentinelVisuals[idx] = { r: curPos[0], c: curPos[1] };
+        }
+        const sv = this.sentinelVisuals[idx];
+        sv.r += (curPos[0] - sv.r) * 0.28;
+        sv.c += (curPos[1] - sv.c) * 0.28;
+        const curCenter = metrics.cellCenter(sv.r, sv.c);
         const nextCenter = metrics.cellCenter(nextStep.pos[0], nextStep.pos[1]);
 
         ctx.save();
@@ -1337,6 +1370,34 @@
         ctx.textAlign = "right";
         ctx.textBaseline = "top";
         ctx.fillText("💡", hPos.x + cellSize - 4, hPos.y + 4);
+        ctx.restore();
+      }
+
+      // Render Tile Selection Pulse Rings
+      this.tileSelections.forEach((sel) => {
+        const progress = 1 - sel.life / sel.maxLife;
+        const sCenter = metrics.cellCenter(sel.r, sel.c);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.85);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(sCenter.x, sCenter.y, cellSize * (0.28 + progress * 0.34), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Render EXIT Opening Shockwave
+      if (this.exitOpenAnim) {
+        const progress = 1 - this.exitOpenAnim.life / this.exitOpenAnim.maxLife;
+        const eCenter = metrics.cellCenter(this.exitOpenAnim.r, this.exitOpenAnim.c);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.9);
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(eCenter.x, eCenter.y, cellSize * (0.4 + progress * 1.1), 0, Math.PI * 2);
+        ctx.stroke();
         ctx.restore();
       }
 

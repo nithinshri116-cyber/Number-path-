@@ -219,7 +219,7 @@ kbd {
 
 .board-rule-banner,
 .tutorial-coach {
-  width: min(100%, calc(100dvh - 196px), 580px);
+  width: min(100%, calc(100dvh - 270px), 560px);
 }
 
 .tutorial-coach {
@@ -269,12 +269,12 @@ kbd {
 }
 
 .canvas-stage.has-tutorial .canvas-frame {
-  width: min(100%, calc(100dvh - 275px), 520px);
+  width: min(100%, calc(100dvh - 340px), 510px);
 }
 
 .canvas-stage.has-tutorial .board-rule-banner,
 .canvas-stage.has-tutorial .tutorial-coach {
-  width: min(100%, calc(100dvh - 275px), 520px);
+  width: min(100%, calc(100dvh - 340px), 510px);
 }
 
 .rule-explanation {
@@ -284,7 +284,7 @@ kbd {
 }
 
 .board-rule-banner {
-  width: min(100%, calc(100dvh - 196px), 580px);
+  width: min(100%, calc(100dvh - 270px), 560px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1856,6 +1856,191 @@ kbd {
 
 .master-gate-feedback.is-err {
   color: #fda4af;
+}
+
+/* ==========================================================================
+   Polished Top–Center–Bottom HUD & Mobile Readability
+   ========================================================================== */
+.top-hud {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 11px 16px;
+}
+
+.top-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.top-metrics-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.top-metric-pill {
+  background: rgba(9, 14, 26, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 10px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.top-metric-pill .stat-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.top-metric-pill .stat-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.sound-toggle-pill {
+  min-width: 116px;
+  text-align: center;
+}
+
+.stats-card-compact {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.bottom-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 18px;
+  background: rgba(17, 24, 43, 0.9);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  flex-wrap: wrap;
+}
+
+.bottom-hud-dpad {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dpad-grid-dock {
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 36px);
+  gap: 5px;
+}
+
+.bottom-hud-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  gap: 10px;
+  flex: 1;
+  max-width: 560px;
+}
+
+.action-btn-pause {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.action-btn-hint {
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+}
+
+.action-btn-restart {
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.pause-card {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.pause-icon {
+  font-size: 2rem;
+  color: var(--accent-cyan);
+  margin-bottom: 6px;
+}
+
+.overlay-actions-wrap {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .app-shell {
+    padding: 8px 10px 14px;
+    gap: 10px;
+  }
+
+  .top-hud {
+    padding: 10px 12px;
+  }
+
+  .top-bar-row {
+    justify-content: center;
+  }
+
+  .top-metrics-bar {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .top-metric-pill .stat-label {
+    font-size: 0.78rem;
+  }
+
+  .top-metric-pill .stat-value {
+    font-size: 1.08rem;
+  }
+
+  .board-rule-title {
+    font-size: 1.05rem;
+  }
+
+  .board-rule-cue,
+  .rule-description,
+  .rule-explanation,
+  .controls-hint {
+    font-size: 0.88rem;
+  }
+
+  .bottom-hud {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+  }
+
+  .bottom-hud-dpad {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .dpad-grid-dock {
+    grid-template-columns: repeat(3, 56px);
+    grid-template-rows: repeat(3, 46px);
+  }
+
+  .dpad-btn {
+    font-size: 1.15rem;
+  }
+
+  .bottom-hud-actions {
+    grid-template-columns: repeat(2, 1fr);
+    max-width: none;
+  }
+
+  .action-btn {
+    min-height: 46px;
+    font-size: 0.94rem;
+    padding: 10px 12px;
+  }
 }
 
 .defeat-score-pill {
