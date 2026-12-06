@@ -575,6 +575,7 @@
     openMainMenu() {
       if (!this.els.mainMenuScreen) return;
       this.closeModals();
+      this.hidePause();
       this.renderMainMenu();
       this.els.mainMenuScreen.classList.remove("hidden");
     }
