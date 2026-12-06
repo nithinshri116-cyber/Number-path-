@@ -198,34 +198,34 @@
         <section class="panel-card rule-card">
           <div class="card-header">
             <span class="card-label">ACTIVE RULE</span>
-            <span id="rule-badge" class="rule-badge">SEQUENCE</span>
+            <span id="rule-badge" class="rule-badge">EVEN NUMBERS</span>
           </div>
           <p id="rule-description" class="rule-description">
-            Collect numbered tiles in exact order (1 → 2 → 3 ...), then reach the Goal.
+            Walk only on even numbers (2, 4, 6, 8, 10...) to reach EXIT.
           </p>
           <div class="progress-box">
-            <span class="progress-label">Objective</span>
-            <span id="rule-progress" class="progress-value">Next: 1</span>
+            <span class="progress-label">Rule Target</span>
+            <span id="rule-progress" class="progress-value">Valid: 2, 4, 6... → EXIT</span>
           </div>
         </section>
 
         <!-- Stats Card -->
         <section class="panel-card stats-card">
           <div class="stat-item">
+            <span class="stat-label">Score</span>
+            <span id="stat-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Mistakes</span>
+            <span id="stat-mistakes" class="stat-value">0 / 5</span>
+          </div>
+          <div class="stat-item">
             <span class="stat-label">Moves</span>
             <span id="stat-moves" class="stat-value">0</span>
           </div>
           <div class="stat-item">
-            <span class="stat-label">Par</span>
-            <span id="stat-par" class="stat-value">8</span>
-          </div>
-          <div class="stat-item">
             <span class="stat-label">Best</span>
             <span id="stat-best" class="stat-value">—</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">Collected</span>
-            <span id="stat-objective" class="stat-value">0 / 3</span>
           </div>
         </section>
 
@@ -281,12 +281,13 @@
         <p>Guide the glowing Runner from <strong>START</strong> to the <strong>EXIT</strong> tile while obeying the level's active Number Rule and avoiding hazards.</p>
         <div class="howto-grid">
           <div class="howto-item">
-            <h3>Rule Modes</h3>
+            <h3>Mathematical Rules</h3>
             <ul>
-              <li><strong>Sequence:</strong> Collect numbers in strict order (1 → 2 → 3...).</li>
-              <li><strong>Ascending:</strong> Collect every number on the board, each strictly larger than the last.</li>
-              <li><strong>Target Sum:</strong> Reach the exact Target Sum by stepping on modifier tiles (+N / -N), then enter the Goal.</li>
-              <li><strong>Parity:</strong> Alternate Odd and Even numbered tiles until all numbers are collected.</li>
+              <li><strong>Even / Odd Numbers:</strong> Step only on Even (2, 4, 6...) or Odd (1, 3, 5...) tiles.</li>
+              <li><strong>Multiples:</strong> Step only on multiples of the target number (e.g. 3, 6, 9, 12...).</li>
+              <li><strong>Ascending Order:</strong> Each number you step on must be strictly greater than the last.</li>
+              <li><strong>Prime Numbers:</strong> Step only on primes (2, 3, 5, 7, 11, 13...).</li>
+              <li><strong>Mistake Penalty:</strong> Stepping on an invalid number deducts points and adds a mistake!</li>
             </ul>
           </div>
           <div class="howto-item">

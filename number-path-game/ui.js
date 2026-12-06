@@ -272,10 +272,10 @@
         ruleDescription: document.getElementById("rule-description"),
         ruleProgress: document.getElementById("rule-progress"),
 
+        statScore: document.getElementById("stat-score"),
+        statMistakes: document.getElementById("stat-mistakes"),
         statMoves: document.getElementById("stat-moves"),
-        statPar: document.getElementById("stat-par"),
         statBest: document.getElementById("stat-best"),
-        statObjective: document.getElementById("stat-objective"),
 
         btnUndo: document.getElementById("btn-undo"),
         btnRestart: document.getElementById("btn-restart"),
@@ -320,20 +320,23 @@
       }
     }
 
-    calculateStars(moves, par) {
-      if (moves <= par) return 3;
-      if (moves <= par + 4) return 2;
+    calculateStars(moves, par, mistakes = 0) {
+      if (moves <= par && mistakes === 0) return 3;
+      if (moves <= par + 4 && mistakes <= 2) return 2;
       return 1;
     }
 
-    calculateScore(moves, par, stars) {
-      const efficiency = Math.max(0, (par + 6 - moves) * 100);
-      return 1000 + efficiency + stars * 200;
+    calculateScore(moves, par, stars, ruleState) {
+      const pathScore = ruleState ? ruleState.score : 0;
+      const clearBonus = ruleState ? ruleState.penaltyConfig.exitClearBonus : 500;
+      const efficiency = Math.max(0, (par + 4 - moves) * 50);
+      return pathScore + clearBonus + efficiency + stars * 200;
     }
 
-    recordWin(level, moves) {
-      const stars = this.calculateStars(moves, level.par);
-      const score = this.calculateScore(moves, level.par, stars);
+    recordWin(level, moves, ruleState) {
+      const mistakes = ruleState ? ruleState.mistakes : 0;
+      const stars = this.calculateStars(moves, level.par, mistakes);
+      const score = this.calculateScore(moves, level.par, stars, ruleState);
       const prev = this.progress[level.id];
       const bestMoves = prev ? Math.min(prev.bestMoves, moves) : moves;
       const bestScore = prev ? Math.max(prev.bestScore || 0, score) : score;
@@ -491,8 +494,9 @@
 
     updateHUD({ levelIndex, totalLevels, level, moves, ruleState, canUndo }) {
       const Rules = NumberPath.Rules;
-      const meta = Rules.getRuleMeta(ruleState.mode);
+      const meta = Rules.getRuleMeta(level.rule);
       const record = this.getLevelRecord(level.id);
+      const maxMistakes = ruleState.penaltyConfig.maxMistakes;
 
       this.els.levelBadge.textContent = "LEVEL " + (levelIndex + 1) + " / " + totalLevels;
       this.els.levelName.textContent = level.name;
@@ -505,10 +509,11 @@
       this.els.ruleDescription.textContent = meta.description;
       this.els.ruleProgress.textContent = Rules.getProgressText(ruleState);
 
+      this.els.statScore.textContent = String(ruleState.score);
+      this.els.statMistakes.textContent =
+        maxMistakes > 0 ? ruleState.mistakes + " / " + maxMistakes : String(ruleState.mistakes);
       this.els.statMoves.textContent = String(moves);
-      this.els.statPar.textContent = String(level.par);
-      this.els.statBest.textContent = record ? String(record.bestMoves) : "—";
-      this.els.statObjective.textContent = Rules.getCollectedSummary(ruleState);
+      this.els.statBest.textContent = record ? record.bestScore.toLocaleString() : "—";
 
       this.els.btnUndo.disabled = !canUndo;
     }
@@ -573,7 +578,7 @@
           "menu-level-card " +
           (completed ? "is-completed" : unlocked ? "is-unlocked" : "is-locked");
 
-        const ruleMeta = NumberPath.Rules.getRuleMeta(lvl.rule.mode);
+        const ruleMeta = NumberPath.Rules.getRuleMeta(lvl.rule);
         const badgeHtml = completed
           ? '<span class="menu-status-badge badge-completed">✓ COMPLETED</span>'
           : unlocked

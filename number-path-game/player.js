@@ -124,15 +124,25 @@
       const current = metrics.cellCenter(this.vr, this.vc);
       ctx.lineTo(current.x, current.y);
 
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
-      ctx.lineWidth = Math.max(4, metrics.cellSize * 0.14);
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.34)";
+      ctx.lineWidth = Math.max(6, metrics.cellSize * 0.16);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(167, 139, 250, 0.58)";
-      ctx.lineWidth = Math.max(2, metrics.cellSize * 0.05);
+      ctx.strokeStyle = "rgba(110, 231, 183, 0.85)";
+      ctx.lineWidth = Math.max(2.5, metrics.cellSize * 0.06);
       ctx.stroke();
+
+      // Highlighted path nodes
+      this.trail.forEach((pt) => {
+        const center = metrics.cellCenter(pt.r, pt.c);
+        ctx.fillStyle = "rgba(167, 243, 208, 0.72)";
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, Math.max(3, metrics.cellSize * 0.065), 0, Math.PI * 2);
+        ctx.fill();
+      });
+
       ctx.restore();
     }
 

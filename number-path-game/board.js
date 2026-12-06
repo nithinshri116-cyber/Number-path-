@@ -90,6 +90,7 @@
       this.logicalSize = 600;
       this.dpr = 1;
       this.hoverCell = null;
+      this.shakeTimer = 0;
       this.invalidFlashes = [];
       this.particles = [];
       this.floatingTexts = [];
@@ -173,7 +174,11 @@
     }
 
     triggerInvalidFlash(r, c) {
-      this.invalidFlashes.push({ r, c, life: 0.36, maxLife: 0.36 });
+      this.invalidFlashes.push({ r, c, life: 0.42, maxLife: 0.42 });
+    }
+
+    triggerErrorShake() {
+      this.shakeTimer = 0.28;
     }
 
     spawnBurst(r, c, color, count = 14) {
@@ -212,9 +217,13 @@
       this.particles = [];
       this.floatingTexts = [];
       this.invalidFlashes = [];
+      this.shakeTimer = 0;
     }
 
     update(dt) {
+      if (this.shakeTimer > 0) {
+        this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      }
       for (let i = this.invalidFlashes.length - 1; i >= 0; i -= 1) {
         this.invalidFlashes[i].life -= dt;
         if (this.invalidFlashes[i].life <= 0) this.invalidFlashes.splice(i, 1);
@@ -265,6 +274,14 @@
       const Rules = NumberPath.Rules;
 
       ctx.clearRect(0, 0, this.logicalSize, this.logicalSize);
+
+      ctx.save();
+      if (this.shakeTimer > 0) {
+        const intensity = (this.shakeTimer / 0.28) * 7;
+        const sx = Math.sin(this.shakeTimer * 75) * intensity;
+        const sy = Math.cos(this.shakeTimer * 60) * (intensity * 0.45);
+        ctx.translate(sx, sy);
+      }
 
       // Subtle arena backdrop
       const bgGrad = ctx.createRadialGradient(
@@ -372,52 +389,43 @@
             }
           } else if (numTile) {
             const collected = Rules.isCollected(ruleState, r, c);
-            const ruleValid = Rules.canStepOnNumber(ruleState, numTile).ok;
+            const discoveredInvalid = Rules.isDiscoveredInvalid(ruleState, r, c);
 
             if (collected) {
-              // COMPLETED Number Tile
+              // COMPLETED / Selected Path Number Tile
               drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
-                top: "#115e59",
-                bottom: "#0f3f3c",
-                lip: "#082927",
-                border: "rgba(52, 211, 153, 0.68)",
+                top: "#10b981",
+                bottom: "#047857",
+                lip: "#064e3b",
+                border: "#a7f3d0",
+                borderWidth: 2
+              });
+            } else if (discoveredInvalid) {
+              // INVALID Number Tile (tested and failed rule)
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#7f1d1d",
+                bottom: "#450a0a",
+                lip: "#2a0505",
+                border: "#fb7185",
                 borderWidth: 1.8
               });
-            } else if (ruleState.mode === "TARGET_SUM" && numTile.value < 0) {
-              // Negative Modifier Number Tile (Coral/Rose)
+            } else if (crumble) {
+              // Number on Crumble Glass Special Tile
               drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
-                top: "#fb7185",
-                bottom: "#e11d48",
-                lip: "#9f1239",
-                border: "#fecdd3",
+                top: "#0284c7",
+                bottom: "#0369a1",
+                lip: "#0c4a6e",
+                border: "#bae6fd",
                 borderWidth: 1.8
-              });
-            } else if (ruleState.mode === "TARGET_SUM") {
-              // Positive Modifier Number Tile (Amber/Gold)
-              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
-                top: "#fbbf24",
-                bottom: "#d97706",
-                lip: "#92400e",
-                border: "#fef3c7",
-                borderWidth: 1.8
-              });
-            } else if (ruleValid) {
-              // VALID Next Number Tile (Vibrant Sky Cyan)
-              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
-                top: "#38bdf8",
-                bottom: "#0284c7",
-                lip: "#075985",
-                border: "#e0f2fe",
-                borderWidth: 2.2
               });
             } else {
-              // Currently INVALID Number Tile (Muted Violet-Slate)
+              // Standard Unvisited Number Tile (does not spoil rule answer!)
               drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
-                top: "#5b4b8a",
-                bottom: "#3b2f63",
-                lip: "#241b42",
-                border: "rgba(196, 181, 253, 0.45)",
-                borderWidth: 1.5
+                top: "#4f46e5",
+                bottom: "#3730a3",
+                lip: "#1e1b4b",
+                border: "#a5b4fc",
+                borderWidth: 1.8
               });
             }
           } else if (spike && Hazards.isSpikeArmed(spike, player.moves)) {
@@ -625,16 +633,17 @@
             ctx.restore();
           }
 
-          // Number Tile Numeral & Completed Checkmark
+          // Number Tile Numeral & Completed/Invalid Badge
           if (numTile) {
             const collected = Rules.isCollected(ruleState, r, c);
+            const discoveredInvalid = Rules.isDiscoveredInvalid(ruleState, r, c);
             const label = Rules.formatTileValue(ruleState.mode, numTile.value);
 
             ctx.save();
             ctx.fillStyle = collected
-              ? "#a7f3d0"
-              : ruleState.mode === "TARGET_SUM" && numTile.value >= 0
-              ? "#1e1b4b"
+              ? "#ecfdf5"
+              : discoveredInvalid
+              ? "#fecdd3"
               : "#ffffff";
             ctx.font = "900 " + Math.floor(cellSize * 0.42) + "px 'Segoe UI', system-ui, sans-serif";
             ctx.textAlign = "center";
@@ -642,30 +651,43 @@
             ctx.fillText(label, center.x, center.y - 1);
 
             if (collected) {
-              ctx.fillStyle = "#34d399";
+              ctx.fillStyle = "#d1fae5";
               ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.2)) + "px sans-serif";
               ctx.textAlign = "right";
               ctx.textBaseline = "top";
               ctx.fillText("✓", pos.x + cellSize - 6, pos.y + 4);
+            } else if (discoveredInvalid) {
+              ctx.fillStyle = "#fb7185";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.19)) + "px sans-serif";
+              ctx.textAlign = "right";
+              ctx.textBaseline = "top";
+              ctx.fillText("✕", pos.x + cellSize - 6, pos.y + 4);
             }
             ctx.restore();
           }
 
           // ------------------------------------------------------------------
-          // 3. Visual State Overlays: Valid / Invalid / Selected / Hazard
+          // 3. Visual State Overlays: Selected Path / Hover / Invalid
           // ------------------------------------------------------------------
-          if (isValidNeighbor) {
+          const isReachableNeighbor =
+            isAdjacent &&
+            !isWall &&
+            !(crumble && crumble.broken) &&
+            !(gate && !gate.open) &&
+            !(numTile && Rules.isDiscoveredInvalid(ruleState, r, c)) &&
+            status === "playing";
+
+          if (isReachableNeighbor) {
             ctx.save();
             drawRoundedRect(ctx, pos.x + 1, pos.y + 1, cellSize - 2, cellSize - 6, tileRadius);
-            ctx.strokeStyle = isHovered ? "#67e8f9" : "rgba(56, 189, 248, 0.72)";
-            ctx.lineWidth = isHovered ? 2.8 : 1.8;
+            ctx.strokeStyle = isHovered ? "#67e8f9" : "rgba(56, 189, 248, 0.55)";
+            ctx.lineWidth = isHovered ? 2.8 : 1.6;
             ctx.stroke();
 
-            // Subtle valid step pip when empty & unvisited
             if (!numTile && !isExit && !sw && !isStart && !sentinelPosSet.has(key)) {
-              ctx.fillStyle = isHovered ? "#67e8f9" : "rgba(103, 232, 249, 0.5)";
+              ctx.fillStyle = isHovered ? "#67e8f9" : "rgba(103, 232, 249, 0.45)";
               ctx.beginPath();
-              ctx.arc(center.x, center.y - 2, isHovered ? 5 : 3.5, 0, Math.PI * 2);
+              ctx.arc(center.x, center.y - 2, isHovered ? 5 : 3.2, 0, Math.PI * 2);
               ctx.fill();
             }
 
@@ -789,6 +811,8 @@
         ctx.fillText(ft.text, ft.x, ft.y);
         ctx.restore();
       });
+
+      ctx.restore();
     }
 
     _drawInvalidOverlay(ctx, pos, cellSize, tileRadius, center) {
