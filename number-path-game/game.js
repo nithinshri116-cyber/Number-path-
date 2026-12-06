@@ -1,0 +1,281 @@
+/* ==========================================================================
+   game.js — Main Game Loop, State Machine & Module Orchestration
+   ========================================================================== */
+(function (global) {
+  "use strict";
+
+  const NumberPath = (global.NumberPath = global.NumberPath || {});
+
+  class NumberPathGame {
+    constructor() {
+      this.levels = NumberPath.LEVELS;
+      this.currentLevelIndex = 0;
+      this.status = "playing"; // "playing" | "victory" | "defeat"
+
+      this.canvas = document.getElementById("game-canvas");
+      this.audio = new NumberPath.Audio();
+      this.board = new NumberPath.Board(this.canvas);
+      this.player = new NumberPath.Player();
+
+      this.ruleState = null;
+      this.hazardState = null;
+      this.history = [];
+
+      this.ui = new NumberPath.UI({
+        onPrevLevel: () => this.loadLevel(this.currentLevelIndex - 1),
+        onNextLevel: () => this.loadLevel(this.currentLevelIndex + 1),
+        onSelectLevel: (idx) => this.loadLevel(idx),
+        onUndo: () => this.undo(),
+        onRestart: () => this.restartLevel(),
+        onToggleMute: () => this.toggleMute(),
+        onProgressReset: () => this._syncHUD(),
+        getCurrentLevelIndex: () => this.currentLevelIndex
+      });
+
+      this.controls = new NumberPath.Controls({
+        canvas: this.canvas,
+        board: this.board,
+        onMove: (dr, dc) => this.tryMove(dr, dc),
+        onUndo: () => this.undo(),
+        onRestart: () => this.restartLevel(),
+        onToggleMute: () => this.toggleMute(),
+        onEscape: () => this.ui.closeModals(),
+        getPlayerPos: () => ({ r: this.player.r, c: this.player.c })
+      });
+
+      global.addEventListener("resize", () => this.board.resize());
+      this.ui.updateMuteButton(this.audio.isMuted());
+
+      this.loadLevel(0);
+      this._startLoop();
+    }
+
+    get level() {
+      return this.levels[this.currentLevelIndex];
+    }
+
+    loadLevel(index) {
+      if (index < 0 || index >= this.levels.length) return;
+      this.currentLevelIndex = index;
+      const lvl = this.level;
+
+      this.status = "playing";
+      this.history = [];
+      this.player.reset(lvl.start);
+      this.ruleState = NumberPath.Rules.createRuleState(lvl);
+      this.hazardState = NumberPath.Hazards.createHazardState(lvl);
+      this.board.clearEffects();
+      this.board.computeMetrics(lvl);
+      this.ui.hideOverlays();
+      this._syncHUD();
+    }
+
+    restartLevel() {
+      this.loadLevel(this.currentLevelIndex);
+    }
+
+    toggleMute() {
+      const muted = this.audio.toggleMute();
+      this.ui.updateMuteButton(muted);
+    }
+
+    _pushHistory() {
+      this.history.push({
+        player: this.player.createSnapshot(),
+        ruleState: NumberPath.Rules.cloneRuleState(this.ruleState),
+        hazardState: NumberPath.Hazards.cloneHazardState(this.hazardState)
+      });
+    }
+
+    undo() {
+      if (this.ui.isModalOpen()) return;
+      if (this.history.length === 0) return;
+
+      const snap = this.history.pop();
+      this.player.restoreSnapshot(snap.player);
+      this.ruleState = snap.ruleState;
+      this.hazardState = snap.hazardState;
+      this.status = "playing";
+
+      this.ui.hideOverlays();
+      this.audio.playUndo();
+      this._syncHUD();
+    }
+
+    _isWall(r, c) {
+      return this.level.walls.some((w) => w[0] === r && w[1] === c);
+    }
+
+    _getNumberAt(r, c) {
+      return this.level.numbers.find((n) => n.r === r && n.c === c) || null;
+    }
+
+    tryMove(dr, dc) {
+      if (this.ui.isModalOpen()) return;
+      if (this.status !== "playing") return;
+
+      const lvl = this.level;
+      const nr = this.player.r + dr;
+      const nc = this.player.c + dc;
+
+      // 1. Bounds check
+      if (nr < 0 || nr >= lvl.rows || nc < 0 || nc >= lvl.cols) {
+        this.player.triggerBump(dr, dc);
+        this.audio.playInvalid();
+        return;
+      }
+
+      // 2. Wall check
+      if (this._isWall(nr, nc)) {
+        this.player.triggerBump(dr, dc);
+        this.audio.playInvalid();
+        return;
+      }
+
+      // 3. Static / toggleable hazard block check (collapsed crumble, closed gate)
+      const blockCheck = NumberPath.Hazards.isTileBlocked(this.hazardState, nr, nc);
+      if (blockCheck.blocked) {
+        this.player.triggerBump(dr, dc);
+        this.audio.playInvalid();
+        this.ui.showToast(blockCheck.reason, "warning");
+        return;
+      }
+
+      // 4. Number Rule validation
+      const numTile = this._getNumberAt(nr, nc);
+      if (numTile) {
+        const ruleCheck = NumberPath.Rules.canStepOnNumber(this.ruleState, numTile);
+        if (!ruleCheck.ok) {
+          this.player.triggerBump(dr, dc);
+          this.audio.playInvalid();
+          this.ui.showToast(ruleCheck.reason, "warning");
+          return;
+        }
+      }
+
+      // 5. Goal unlock check (simulate post-step rule state if Goal ever shared a tile, otherwise current)
+      const isGoal = nr === lvl.goal.r && nc === lvl.goal.c;
+      if (isGoal && !NumberPath.Rules.isGoalUnlocked(this.ruleState)) {
+        this.player.triggerBump(dr, dc);
+        this.audio.playInvalid();
+        this.ui.showToast(NumberPath.Rules.getGoalBlockedReason(this.ruleState), "warning");
+        return;
+      }
+
+      // Valid move — save undo snapshot before mutating state
+      this._pushHistory();
+
+      const fromPos = { r: this.player.r, c: this.player.c };
+      const toPos = { r: nr, c: nc };
+      this.player.moveTo(nr, nc);
+
+      // Apply number collection
+      let collectedNow = false;
+      if (numTile) {
+        collectedNow = NumberPath.Rules.applyNumberTile(this.ruleState, numTile);
+        if (collectedNow) {
+          const combo = this.ruleState.collectedKeys.length - 1;
+          this.audio.playCollect(combo);
+          this.board.spawnBurst(nr, nc, "#38bdf8", 14);
+          this.board.spawnFloatingText(
+            nr,
+            nc,
+            NumberPath.Rules.formatTileValue(this.ruleState.mode, numTile.value),
+            "#38bdf8"
+          );
+          if (NumberPath.Rules.isGoalUnlocked(this.ruleState)) {
+            this.ui.showToast("Goal Portal Unlocked!", "success");
+          }
+        }
+      }
+
+      // Advance turn-based hazards
+      const hazardOutcome = NumberPath.Hazards.advanceTurn(
+        this.hazardState,
+        fromPos,
+        toPos,
+        this.player.moves
+      );
+
+      if (hazardOutcome.hit) {
+        this.status = "defeat";
+        this.audio.playHazardHit();
+        this.board.spawnBurst(nr, nc, "#fb7185", 20);
+        this._syncHUD();
+        this.ui.showDefeat(hazardOutcome.reason, this.history.length > 0);
+        return;
+      }
+
+      if (hazardOutcome.crumbled) {
+        this.audio.playCrumble();
+        this.board.spawnBurst(fromPos.r, fromPos.c, "#94a3b8", 8);
+      }
+
+      if (hazardOutcome.switchToggled) {
+        this.audio.playSwitch();
+        this.board.spawnBurst(nr, nc, "#fbbf24", 12);
+        this.ui.showToast("Laser Gate toggled!", "success");
+      }
+
+      // Check Victory
+      if (isGoal) {
+        this.status = "victory";
+        this.audio.playWin();
+        this.board.spawnBurst(nr, nc, "#34d399", 26);
+        const stars = this.ui.recordWin(lvl, this.player.moves);
+        this._syncHUD();
+        this.ui.showVictory({
+          stars,
+          moves: this.player.moves,
+          par: lvl.par,
+          hasNext: this.currentLevelIndex < this.levels.length - 1
+        });
+        return;
+      }
+
+      if (!collectedNow && !hazardOutcome.switchToggled) {
+        this.audio.playStep();
+      }
+
+      this._syncHUD();
+    }
+
+    _syncHUD() {
+      this.ui.updateHUD({
+        levelIndex: this.currentLevelIndex,
+        totalLevels: this.levels.length,
+        level: this.level,
+        moves: this.player.moves,
+        ruleState: this.ruleState,
+        canUndo: this.history.length > 0
+      });
+    }
+
+    _startLoop() {
+      let lastTime = performance.now();
+      const tick = (now) => {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        this.player.update(dt);
+        this.board.update(dt);
+        this.board.render({
+          level: this.level,
+          player: this.player,
+          ruleState: this.ruleState,
+          hazardState: this.hazardState,
+          timeSec: now / 1000,
+          status: this.status
+        });
+
+        global.requestAnimationFrame(tick);
+      };
+
+      global.requestAnimationFrame(tick);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    NumberPath.game = new NumberPathGame();
+  });
+})(window);
